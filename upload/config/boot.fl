@@ -1,4 +1,6 @@
-display print text="Flan OS" x=0 y=0
+display effect type duration=80
+display print text="Flan OS" x=center y=0
+
 set scripts to (system scripts)
 if display available
     controls reset
@@ -9,16 +11,19 @@ if display available
         if (ui action) == "select"
             set launch to selected
             log info "Launching {launch.path}"
+            display clear
             stop
         end
         if (controls pressed state=right)
             set launch to selected
             log info "Launching {launch.path}"
+            display clear
             stop
         end
         if (controls pressed state=left)
             set launch to selected
             log info "Launching {launch.path}"
+            display clear
             stop
         end
         system sleep 80
