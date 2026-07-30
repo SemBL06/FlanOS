@@ -25,7 +25,6 @@ BOOT_DIR = "/sd/main"
 BOOT_SCRIPT = BOOT_DIR + "/main.fl"
 CUSTOM_DRIVER_DIR = "/sd/main/drivers"
 CUSTOM_MODULE_DIR = "/sd/main/modules"
-EXAMPLE_CUSTOM_MODULE = CUSTOM_MODULE_DIR + "/demo.py"
 
 DEFAULT_BOOT_SCRIPT = """display print text="Flan OS" x=0 y=0
 set scripts to (system scripts)
@@ -129,44 +128,61 @@ def tune_gc():
         except:
             pass
 
-# Setup
-ctx = Context()
-executor = Executor(ctx)
-ctx.executor = executor  # needed for events
+def boot():
+    ctx = Context()
+    executor = Executor(ctx)
+    ctx.executor = executor
+    boot_target = BOOT_SCRIPT
 
-config = ensure_main_config()
-mount_boot_sd(ctx, config)
-ensure_dir(BOOT_DIR)
-ensure_file(BOOT_SCRIPT, DEFAULT_BOOT_SCRIPT)
-config = ensure_main_config()
-drivers_config = config.get("drivers")
-if not isinstance(drivers_config, dict):
-    drivers_config = {}
-    config["drivers"] = drivers_config
-drivers_config["path"] = CUSTOM_DRIVER_DIR
-modules_config = config.get("modules")
-if not isinstance(modules_config, dict):
-    modules_config = {}
-    config["modules"] = modules_config
-modules_config["path"] = CUSTOM_MODULE_DIR
-ensure_custom_driver_dir(config)
-ensure_custom_module_dir(config)
-ensure_file(EXAMPLE_CUSTOM_MODULE, DEFAULT_CUSTOM_MODULE)
-tune_gc()
-load_builtin_modules(executor, ctx)
-loaded_drivers = load_custom_drivers(executor, ctx, config)
-ctx.log("Loaded custom drivers: %s" % ", ".join(loaded_drivers))
-tune_gc()
-loaded_custom = load_custom_modules(executor, ctx, config)
-ctx.log("Loaded custom modules: %s" % ", ".join(loaded_custom))
-tune_gc()
-boot_target = BOOT_SCRIPT
+    try:
+        config = ensure_main_config(ctx)
+        storage_root = mount_boot_sd(ctx, config)
+        boot_dir = BOOT_DIR
+        custom_driver_dir = CUSTOM_DRIVER_DIR
+        custom_module_dir = CUSTOM_MODULE_DIR
 
-try:
-    # Boot script
-    executor.execute_script(boot_target)
+        if storage_root:
+            boot_dir = storage_root + "/main"
+            boot_target = boot_dir + "/main.fl"
+            custom_driver_dir = boot_dir + "/drivers"
+            custom_module_dir = boot_dir + "/modules"
 
-    # Trigger test event
-    executor.trigger_event("system", "start")
-except Exception as e:
-    ctx.log_exception(e, "Boot failure for %s" % boot_target)
+        ensure_dir(boot_dir)
+        ensure_file(boot_target, DEFAULT_BOOT_SCRIPT)
+        config = ensure_main_config(ctx, refresh=True)
+
+        drivers_config = config.get("drivers")
+        if not isinstance(drivers_config, dict):
+            drivers_config = {}
+            config["drivers"] = drivers_config
+        drivers_config["path"] = custom_driver_dir
+
+        modules_config = config.get("modules")
+        if not isinstance(modules_config, dict):
+            modules_config = {}
+            config["modules"] = modules_config
+        modules_config["path"] = custom_module_dir
+
+        ensure_custom_driver_dir(config)
+        ensure_custom_module_dir(config)
+        ensure_file(custom_module_dir + "/demo.py", DEFAULT_CUSTOM_MODULE)
+        tune_gc()
+
+        load_builtin_modules(executor, ctx)
+        loaded_drivers = load_custom_drivers(executor, ctx, config)
+        ctx.log("Loaded custom drivers: %s" % ", ".join(loaded_drivers))
+        tune_gc()
+
+        loaded_custom = load_custom_modules(executor, ctx, config)
+        ctx.log("Loaded custom modules: %s" % ", ".join(loaded_custom))
+        tune_gc()
+
+        executor.execute_script(boot_target)
+        executor.trigger_event("system", "start")
+    except Exception as e:
+        ctx.log_exception(e, "Boot failure for %s" % boot_target)
+
+    return ctx
+
+
+CONTEXT = boot()

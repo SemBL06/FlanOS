@@ -7,6 +7,7 @@ more important than desktop-only convenience.
 ## Project layout
 
 - `upload/main.py`: device entry point.
+- `upload/os/boot.py`: OS bootstrap imported by the device entry point.
 - `upload/os/`: portable runtime, parser, executor, storage, and built-in modules.
 - `upload/sd/main/`: device configuration, custom modules, and drivers.
 - `upload/sd/scripts/`: example FlanLang applications.

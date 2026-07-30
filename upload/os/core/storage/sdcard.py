@@ -96,9 +96,18 @@ def dir_exists(path):
         return False
 
 
-def is_accessible(path="/sd"):
+def get_accessible_path(path="/sd"):
     target = normalize_mount_path(path)
-    return dir_exists(target) or dir_exists(target[1:])
+    if dir_exists(target):
+        return target
+    relative = target[1:]
+    if dir_exists(relative):
+        return relative
+    return None
+
+
+def is_accessible(path="/sd"):
+    return get_accessible_path(path) is not None
 
 
 def get_boot_sd_config(config=None):
@@ -354,15 +363,15 @@ class SDCard:
 def mount_boot_sd(ctx=None, config=None):
     settings = get_boot_sd_config(config)
     target = settings.get("path", "/sd")
-    accessible = is_accessible(target)
+    accessible_path = get_accessible_path(target)
 
     if _MOUNT_STATE.get("mounted"):
         return _MOUNT_STATE.get("path") or target
 
-    if machine is None and accessible:
+    if machine is None and accessible_path:
         _MOUNT_STATE["mounted"] = True
-        _MOUNT_STATE["path"] = target
-        return target
+        _MOUNT_STATE["path"] = accessible_path
+        return accessible_path
 
     if machine is None:
         _log(ctx, "SD bootstrap unavailable", "WARN")
@@ -396,10 +405,10 @@ def mount_boot_sd(ctx=None, config=None):
         _log(ctx, "Mounted SD card at %s" % target)
         return target
     except Exception as e:
-        if accessible:
+        if accessible_path:
             _MOUNT_STATE["mounted"] = True
-            _MOUNT_STATE["path"] = target
+            _MOUNT_STATE["path"] = accessible_path
             _log(ctx, "Using existing %s path; SD mount was not verified: %s" % (target, e), "WARN")
-            return target
+            return accessible_path
         _log(ctx, "SD bootstrap mount failed: %s" % e, "ERROR")
         return None

@@ -187,7 +187,7 @@ def get_backend(ctx):
         return None
 
     try:
-        AUTO_BACKEND = MachineButtonBackend(ensure_main_config())
+        AUTO_BACKEND = MachineButtonBackend(ensure_main_config(ctx))
         AUTO_BACKEND_ERROR = ""
         return AUTO_BACKEND
     except Exception as e:
@@ -202,7 +202,7 @@ def get_backend_status(ctx):
         return {
             "available": False,
             "error": AUTO_BACKEND_ERROR,
-            "config": ensure_main_config().get("buttons", {}),
+            "config": ensure_main_config(ctx).get("buttons", {}),
             "state": {}
         }
 

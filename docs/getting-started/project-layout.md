@@ -12,7 +12,7 @@ Here’s the “what lives where” view you can keep in your head:
 
 ## Runtime
 
-- `os/main.py`: boot flow (mount SD, load modules, run boot script).
+- `os/boot.py`: boot flow (mount SD, load modules, run boot script).
 - `os/core/*`: parser + executor + loaders + storage helpers.
 - `os/modules/*`: built-in script modules (the stable API surface).
 

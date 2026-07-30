@@ -40,6 +40,15 @@ BUILTIN_MODULE_SPECS = (
     ("description", "modules.ui.description")
 )
 
+EAGER_BUILTIN_MODULES = (
+    "display",
+    "log",
+    "system",
+    "button",
+    "controls",
+    "ui"
+)
+
 MANIFEST_FIELDS = {
     "name": str,
     "version": str,
@@ -382,7 +391,8 @@ def dependencies_met(manifest, executor):
     dependencies = manifest.get("dependencies", [])
     i = 0
     while i < len(dependencies):
-        if dependencies[i] not in executor.modules:
+        dependency = dependencies[i]
+        if dependency not in executor.modules and not executor.ensure_module_loaded(dependency):
             return False
         i += 1
     return True
@@ -410,6 +420,18 @@ def register_module(executor, ctx, name, module_dict, manifest, source, allow_ov
         ctx.log("Skipping module override for %s" % name, "WARN")
         return False
 
+    lazy_store = get_context_lazy_store(ctx)
+    lazy_entry = lazy_store.get(name)
+    if isinstance(lazy_entry, dict) and lazy_entry.get("source") == "builtin" and not allow_override:
+        ctx.log("Skipping module override for %s" % name, "WARN")
+        return False
+
+    if allow_override and name in lazy_store:
+        try:
+            del lazy_store[name]
+        except:
+            pass
+
     executor.register_module(name, module_dict)
     manifest_store = get_context_manifest_store(ctx)
     source_store = get_context_source_store(ctx)
@@ -432,6 +454,19 @@ def register_lazy_module(ctx, name, path, source="custom"):
     return True
 
 
+def register_lazy_builtin(ctx, name, import_path):
+    store = get_context_lazy_store(ctx)
+    store[name] = {
+        "path": import_path,
+        "source": "builtin"
+    }
+
+    manifest_store = get_context_manifest_store(ctx)
+    source_store = get_context_source_store(ctx)
+    manifest_store[name] = normalize_manifest(name, {}, "builtin", import_path)
+    source_store[name] = "builtin:%s" % import_path
+
+
 def import_builtin_module(path):
     module = __import__(path, None, None, ["get_module"])
     return module
@@ -442,6 +477,10 @@ def load_builtin_modules(executor, ctx):
     while i < len(BUILTIN_MODULE_SPECS):
         name, path = BUILTIN_MODULE_SPECS[i]
         i += 1
+
+        if name not in EAGER_BUILTIN_MODULES:
+            register_lazy_builtin(ctx, name, path)
+            continue
 
         module_ref = import_builtin_module(path)
         module_dict = module_ref.get_module()
@@ -513,7 +552,7 @@ def register_provider(ctx, kind, provider, source_name):
     if kind == "display":
         try:
             from core.storage.config import ensure_main_config
-            config = ensure_main_config()
+            config = ensure_main_config(ctx)
             display = config.get("display", {})
             buttons = config.get("buttons", {})
             if isinstance(display, dict):
@@ -766,6 +805,37 @@ def load_lazy_module(executor, ctx, name):
     if not isinstance(path, str) or not path:
         return False
 
+    source = entry.get("source", "custom")
+    if source == "builtin":
+        try:
+            module_ref = import_builtin_module(path)
+            module_dict = module_ref.get_module()
+        except Exception as e:
+            ctx.log("Failed to load built-in module %s: %s" % (name, e), "ERROR")
+            return False
+
+        if not validate_module_dict(ctx, name, module_dict):
+            return False
+
+        manifest = normalize_manifest(name, {}, "builtin", path)
+        if not register_module(
+            executor,
+            ctx,
+            name,
+            module_dict,
+            manifest,
+            "builtin:%s" % path,
+            allow_override=True
+        ):
+            return False
+
+        if gc is not None:
+            try:
+                gc.collect()
+            except:
+                pass
+        return True
+
     try:
         namespace = import_custom_namespace(name)
     except Exception:
@@ -787,7 +857,7 @@ def load_lazy_module(executor, ctx, name):
         return False
 
     from core.storage.config import ensure_main_config
-    settings = get_module_settings(ensure_main_config())
+    settings = get_module_settings(ensure_main_config(ctx))
     if not board_matches(manifest, settings):
         ctx.log("Skipping module %s due to board mismatch" % module_name, "WARN")
         return False
@@ -885,7 +955,7 @@ def load_custom_collection(executor, ctx, config=None, section="modules", defaul
         config_changed = False
         defaults = get_config_defaults_from_namespace(namespace)
         if defaults:
-            config, config_changed = ensure_config_defaults(defaults, return_changed=True)
+            config, config_changed = ensure_config_defaults(defaults, return_changed=True, ctx=ctx)
             settings = get_custom_settings(config=config, section=section, default_paths=default_paths)
 
         updated = run_autoconfigure(namespace, ctx, config)
@@ -894,7 +964,7 @@ def load_custom_collection(executor, ctx, config=None, section="modules", defaul
             config_changed = True
 
         if config_changed:
-            save_main_config(config)
+            save_main_config(config, ctx)
             settings = get_custom_settings(config=config, section=section, default_paths=default_paths)
 
         if not validate_manifest(ctx, manifest):

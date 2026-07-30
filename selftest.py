@@ -240,6 +240,8 @@ def run():
     original_data = load_yaml("sd/scripts/data.yml")
     custom_override_path = "sd/main/modules/string.py"
     custom_broken_path = "sd/main/modules/broken.py"
+    dependent_module_path = "sd/main/modules/aaa_dependent.py"
+    dependency_module_path = "sd/main/modules/zzz_dependency.py"
     storage_yaml_path = "sd/scripts/storage_regression.yml"
     storage_csv_path = "sd/scripts/storage_regression.csv"
     path_restore_script = "sd/scripts/path_restore.fl"
@@ -675,6 +677,24 @@ def run():
                 '    return {"name": "broken", "dependencies": "not-a-list"}\n'
             )
 
+        with open(dependent_module_path, "w") as f:
+            f.write(
+                'def get_module():\n'
+                '    return {"ping": lambda ctx: "dependent"}\n'
+                '\n'
+                'def get_manifest():\n'
+                '    return {"name": "aaa_dependent", "dependencies": ["zzz_dependency"]}\n'
+            )
+
+        with open(dependency_module_path, "w") as f:
+            f.write(
+                'def get_module():\n'
+                '    return {"ping": lambda ctx: "dependency"}\n'
+                '\n'
+                'def get_manifest():\n'
+                '    return {"name": "zzz_dependency", "dependencies": []}\n'
+            )
+
         loader_ctx = Context(app_path="sd/main", data_path="sd/main")
         loader_executor = Executor(loader_ctx)
         loader_ctx.executor = loader_executor
@@ -686,9 +706,12 @@ def run():
         assert "mouse" not in loader_executor.modules
         assert "website" not in loader_executor.modules
         assert "clock" not in loader_executor.modules
-        assert "comm" in loader_executor.modules
+        assert "comm" not in loader_executor.modules
         assert "ui" in loader_executor.modules
         assert "controls" in loader_executor.modules
+        assert "comm" in loader_ctx.vars["_lazy_modules"]
+        assert "data" in loader_ctx.vars["_lazy_modules"]
+        assert "math" in loader_ctx.vars["_lazy_modules"]
         loaded_drivers = load_custom_drivers(loader_executor, loader_ctx, original_main_config)
         loaded_custom = load_custom_modules(loader_executor, loader_ctx, original_main_config)
 
@@ -698,6 +721,8 @@ def run():
         assert "pn532" in loaded_drivers
         assert "sd_spi" in loaded_drivers
         assert "demo" in loaded_custom
+        assert "aaa_dependent" in loaded_custom
+        assert "zzz_dependency" in loaded_custom
         assert "fetch" in loaded_custom
         assert "wifi" in loaded_custom
         assert "bluetooth" in loaded_custom
@@ -715,6 +740,7 @@ def run():
         assert "wifi" not in loader_executor.modules
         assert "bluetooth" not in loader_executor.modules
         assert loader_executor.evaluate_expression("demo ping") == "pong"
+        assert loader_executor.evaluate_expression("aaa_dependent ping") == "dependent"
         assert loader_executor.resolve("demo.status") == "ready"
         assert loader_ctx.vars["_display_provider_name"] == "oled"
         assert "ultrasonic" in loader_ctx.vars["_capability_providers"]["input"]
@@ -774,6 +800,11 @@ def run():
             os.remove(custom_broken_path)
         except:
             pass
+        for module_path in (dependent_module_path, dependency_module_path):
+            try:
+                os.remove(module_path)
+            except:
+                pass
         for temporary_path in (storage_yaml_path, storage_csv_path, path_restore_script):
             try:
                 os.remove(temporary_path)

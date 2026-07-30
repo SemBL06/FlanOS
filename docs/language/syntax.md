@@ -119,4 +119,4 @@ event system start
 end
 ```
 
-The runtime triggers `system start` after the boot script runs (see `os/main.py`).
+The runtime triggers `system start` after the boot script runs (see `os/boot.py`).

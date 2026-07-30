@@ -132,16 +132,26 @@ def load_main_config():
     return load_yaml(get_config_path())
 
 
-def save_main_config(data):
+def save_main_config(data, ctx=None):
     save_yaml(get_config_path(), data)
+    if ctx is not None:
+        ctx.config = data
 
 
-def ensure_main_config():
-    return build_config(load_main_config())
+def ensure_main_config(ctx=None, refresh=False):
+    if ctx is not None and not refresh:
+        cached = getattr(ctx, "config", None)
+        if isinstance(cached, dict):
+            return cached
+
+    data = build_config(load_main_config())
+    if ctx is not None:
+        ctx.config = data
+    return data
 
 
-def ensure_config_defaults(defaults, return_changed=False):
-    data = ensure_main_config()
+def ensure_config_defaults(defaults, return_changed=False, ctx=None):
+    data = ensure_main_config(ctx)
     if not isinstance(defaults, dict):
         return (data, False) if return_changed else data
 

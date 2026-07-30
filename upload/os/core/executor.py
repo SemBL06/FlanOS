@@ -10,6 +10,7 @@ class Executor:
         self.modules = {}
         self.stack = []
         self.events = {}
+        self.loading_modules = {}
 
     def register_module(self, name, module):
         self.modules[name] = module
@@ -18,11 +19,20 @@ class Executor:
         if name in self.modules:
             return True
 
+        if name in self.loading_modules:
+            return False
+
+        self.loading_modules[name] = True
         try:
             from core.loaders.module_loader import load_lazy_module
             return bool(load_lazy_module(self, self.ctx, name))
         except:
             return False
+        finally:
+            try:
+                del self.loading_modules[name]
+            except:
+                pass
 
     def get_script_dir(self, filepath):
         if "/" not in filepath:
