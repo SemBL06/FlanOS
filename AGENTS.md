@@ -8,9 +8,10 @@ more important than desktop-only convenience.
 
 - `upload/main.py`: device entry point.
 - `upload/os/boot.py`: OS bootstrap imported by the device entry point.
-- `upload/os/`: portable runtime, parser, executor, storage, and built-in modules.
-- `upload/sd/main/`: device configuration, custom modules, and drivers.
-- `upload/sd/scripts/`: example FlanLang applications.
+- `upload/os/`: portable essential runtime, parser, executor, storage, and built-in modules.
+- `upload/config/`: boot script, public config example, and ignored device config.
+- `upload/programs/`: internal scripts, optional modules, and required drivers.
+- `sdcard/`: optional SD-card scripts, modules, and drivers.
 - `docs/`: user and extension documentation.
 - `selftest.py`: desktop compatibility and integration test.
 
@@ -23,17 +24,21 @@ more important than desktop-only convenience.
 - Bound all hardware polling loops with timeouts.
 - Minimize writes to flash and SD storage. Do not save unchanged configuration.
 - Prefer simple loops over clever abstractions when they use less RAM.
-- Preserve support for both `/sd/...` device paths and `sd/...` desktop test paths.
+- Keep internal `/programs/...` and optional `/sd/...` sources distinct.
+- Preserve relative desktop equivalents of device paths in tests.
 - Do not put secrets or device-specific settings in tracked files.
 
 ## Configuration
 
-`upload/sd/main/main.yml` is local device configuration and is intentionally
-ignored by Git. Update `upload/sd/main/main.example.yml` when adding public
+`upload/config/main.yml` is local device configuration and is intentionally
+ignored by Git. Update `upload/config/main.example.yml` when adding public
 configuration fields.
 
 SD pins come from `main.yml` after configuration is available. The early boot
 fallback for the Pico W is SPI0 with SCK GP18, MOSI GP19, MISO GP16, and CS GP17.
+
+Internal extensions load before SD-card extensions. Keep optional features such
+as CSV outside the essential OS, and prefer lazy loading when practical.
 
 ## Verification
 
