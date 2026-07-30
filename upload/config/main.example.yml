@@ -34,12 +34,12 @@ fetch:
 drivers:
   enabled: true
   allow_override: false
-  path: "/sd/main/drivers"
+  path: "/programs/drivers"
   board: "generic"
 modules:
   enabled: true
   allow_override: false
-  path: "/sd/main/modules"
+  path: "/programs/modules"
   board: "generic"
 system:
   board: "generic"

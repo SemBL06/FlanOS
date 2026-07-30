@@ -1,8 +1,8 @@
 from core.storage.yaml import load_yaml, save_yaml
 
 BOOT_CONFIG_PATHS = (
-    "sd/main/main.yml",
-    "/sd/main/main.yml"
+    "config/main.yml",
+    "/config/main.yml"
 )
 
 DEFAULT_CONFIG = {
@@ -49,13 +49,13 @@ DEFAULT_CONFIG = {
     "modules": {
         "enabled": True,
         "allow_override": False,
-        "path": "/sd/main/modules",
+        "path": "/programs/modules",
         "board": "generic"
     },
     "drivers": {
         "enabled": True,
         "allow_override": False,
-        "path": "/sd/main/drivers",
+        "path": "/programs/drivers",
         "board": "generic"
     },
     "system": {

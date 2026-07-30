@@ -11,13 +11,13 @@ except:
 
 
 CUSTOM_DRIVER_PATHS = (
-    "/sd/main/drivers",
-    "sd/main/drivers"
+    "/programs/drivers",
+    "programs/drivers"
 )
 
 CUSTOM_MODULE_PATHS = (
-    "/sd/main/modules",
-    "sd/main/modules"
+    "/programs/modules",
+    "programs/modules"
 )
 
 BUILTIN_MODULE_SPECS = (
@@ -28,7 +28,6 @@ BUILTIN_MODULE_SPECS = (
     ("controls", "modules.controls"),
     ("ui", "modules.ui_core"),
     ("config", "modules.config"),
-    ("csv", "modules.csv"),
     ("data", "modules.data"),
     ("comm", "modules.comm"),
     ("input", "modules.input"),
@@ -60,6 +59,7 @@ MANIFEST_FIELDS = {
 
 LAZY_CUSTOM_MODULES = (
     "clock",
+    "csv",
     "fetch",
     "keyboard",
     "mouse",
@@ -440,8 +440,13 @@ def register_module(executor, ctx, name, module_dict, manifest, source, allow_ov
     return True
 
 
-def register_lazy_module(ctx, name, path, source="custom"):
+def register_lazy_module(ctx, name, path, source="custom", allow_override=False):
     store = get_context_lazy_store(ctx)
+    manifests = get_context_manifest_store(ctx)
+    if (name in store or name in manifests) and not allow_override:
+        ctx.log("Skipping module override for %s" % name, "WARN")
+        return False
+
     store[name] = {
         "path": path,
         "source": source
@@ -732,6 +737,9 @@ def register_custom_namespace(
     if provider_only:
         manifest_store = get_context_manifest_store(ctx)
         source_store = get_context_source_store(ctx)
+        if module_name in source_store and not settings.get("allow_override", False):
+            ctx.log("Skipping module override for %s" % module_name, "WARN")
+            return False
         manifest_store[module_name] = manifest
         source_store[module_name] = path
         registered = True
@@ -837,13 +845,10 @@ def load_lazy_module(executor, ctx, name):
         return True
 
     try:
-        namespace = import_custom_namespace(name)
-    except Exception:
-        try:
-            namespace = read_custom_namespace(path)
-        except Exception as e:
-            ctx.log("Failed to load lazy module %s: %s" % (name, e), "ERROR")
-            return False
+        namespace = read_custom_namespace(path)
+    except Exception as e:
+        ctx.log("Failed to load lazy module %s: %s" % (name, e), "ERROR")
+        return False
 
     get_module = namespace.get("get_module")
     if not callable(get_module):
@@ -910,12 +915,6 @@ def load_custom_collection(executor, ctx, config=None, section="modules", defaul
     entries, error = list_dir(module_dir)
     if entries is None:
         ctx.log("Unable to list custom %s dir: %s (%s)" % (label, module_dir, error), "ERROR")
-        sd_entries, _ = list_dir("/sd")
-        main_entries, _ = list_dir("/sd/main")
-        if sd_entries is not None:
-            ctx.log("Entries in /sd: %s" % ", ".join(sd_entries))
-        if main_entries is not None:
-            ctx.log("Entries in /sd/main: %s" % ", ".join(main_entries))
         return loaded
 
     ctx.log("Custom %s entries: %s" % (label, ", ".join(entries)))
@@ -932,9 +931,14 @@ def load_custom_collection(executor, ctx, config=None, section="modules", defaul
         module_name = name[:-3]
 
         if section == "modules" and module_name in LAZY_CUSTOM_MODULES:
-            register_lazy_module(ctx, module_name, path)
-            loaded.append(module_name)
-            ctx.log("Registered lazy module %s" % module_name)
+            if register_lazy_module(
+                ctx,
+                module_name,
+                path,
+                allow_override=bool(settings.get("allow_override", False))
+            ):
+                loaded.append(module_name)
+                ctx.log("Registered lazy module %s" % module_name)
             continue
 
         ctx.log("Loading custom module file %s" % path)

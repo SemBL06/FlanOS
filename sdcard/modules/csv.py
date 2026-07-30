@@ -1,4 +1,4 @@
-from core.storage.csv import append_csv, read_csv
+from _csv_storage import append_csv, read_csv
 from core.utils.args import pick_arg
 
 
@@ -84,4 +84,15 @@ def get_module():
     return {
         "append": append,
         "get": get
+    }
+
+
+def get_manifest():
+    return {
+        "name": "csv",
+        "version": "1.0.0",
+        "author": "FlanOS",
+        "board": "any",
+        "dependencies": [],
+        "capabilities": ["storage", "csv", "extension-module"]
     }

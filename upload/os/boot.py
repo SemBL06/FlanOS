@@ -1,4 +1,3 @@
-import os
 import sys
 try:
     import gc
@@ -10,21 +9,23 @@ if "/os" not in sys.path:
 if "os" not in sys.path:
     sys.path.insert(0, "os")
 
-from core.storage.config import ensure_main_config
+from core.storage.config import ensure_main_config, get_config_path
 from core.storage.sdcard import mount_boot_sd
 from core.context import Context
 from core.executor import Executor
 from core.loaders.module_loader import (
     ensure_custom_driver_dir,
     ensure_custom_module_dir,
+    ensure_dir_tree,
+    dir_exists,
     load_builtin_modules,
     load_custom_drivers,
     load_custom_modules
 )
-BOOT_DIR = "/sd/main"
-BOOT_SCRIPT = BOOT_DIR + "/main.fl"
-CUSTOM_DRIVER_DIR = "/sd/main/drivers"
-CUSTOM_MODULE_DIR = "/sd/main/modules"
+INTERNAL_PROGRAMS_DIR = "/programs"
+INTERNAL_SCRIPT_DIR = INTERNAL_PROGRAMS_DIR + "/scripts"
+INTERNAL_DRIVER_DIR = INTERNAL_PROGRAMS_DIR + "/drivers"
+INTERNAL_MODULE_DIR = INTERNAL_PROGRAMS_DIR + "/modules"
 
 DEFAULT_BOOT_SCRIPT = """display print text="Flan OS" x=0 y=0
 set scripts to (system scripts)
@@ -59,44 +60,6 @@ else
 end
 """
 
-DEFAULT_CUSTOM_MODULE = """def ping(ctx, text="pong"):
-    return text
-
-
-def get(ctx, field=None):
-    if field == "status":
-        return "ready"
-    return {
-        "status": "ready",
-        "kind": "demo"
-    }
-
-
-def get_module():
-    return {
-        "ping": ping,
-        "get": get
-    }
-
-
-def get_manifest():
-    return {
-        "name": "demo",
-        "version": "1.0.0",
-        "author": "FlanLang",
-        "board": "any",
-        "dependencies": [],
-        "capabilities": ["example", "custom-module"]
-    }
-"""
-
-def ensure_dir(path):
-    try:
-        os.mkdir(path)
-    except:
-        pass
-
-
 def file_exists(path):
     try:
         with open(path, "r"):
@@ -128,54 +91,61 @@ def tune_gc():
         except:
             pass
 
+
+def config_with_path(config, section, path):
+    result = dict(config)
+    current = config.get(section, {})
+    result[section] = dict(current) if isinstance(current, dict) else {}
+    result[section]["path"] = path
+    return result
+
+
 def boot():
     ctx = Context()
     executor = Executor(ctx)
     ctx.executor = executor
-    boot_target = BOOT_SCRIPT
+    config_path = get_config_path()
+    config_dir = config_path.rsplit("/", 1)[0] if "/" in config_path else "."
+    boot_target = config_dir + "/boot.fl"
 
     try:
+        ensure_dir_tree(config_dir)
         config = ensure_main_config(ctx)
         storage_root = mount_boot_sd(ctx, config)
-        boot_dir = BOOT_DIR
-        custom_driver_dir = CUSTOM_DRIVER_DIR
-        custom_module_dir = CUSTOM_MODULE_DIR
-
-        if storage_root:
-            boot_dir = storage_root + "/main"
-            boot_target = boot_dir + "/main.fl"
-            custom_driver_dir = boot_dir + "/drivers"
-            custom_module_dir = boot_dir + "/modules"
-
-        ensure_dir(boot_dir)
         ensure_file(boot_target, DEFAULT_BOOT_SCRIPT)
-        config = ensure_main_config(ctx, refresh=True)
+        ctx.programs_path = INTERNAL_PROGRAMS_DIR
+        ctx.sd_path = storage_root
 
-        drivers_config = config.get("drivers")
-        if not isinstance(drivers_config, dict):
-            drivers_config = {}
-            config["drivers"] = drivers_config
-        drivers_config["path"] = custom_driver_dir
-
-        modules_config = config.get("modules")
-        if not isinstance(modules_config, dict):
-            modules_config = {}
-            config["modules"] = modules_config
-        modules_config["path"] = custom_module_dir
-
-        ensure_custom_driver_dir(config)
-        ensure_custom_module_dir(config)
-        ensure_file(custom_module_dir + "/demo.py", DEFAULT_CUSTOM_MODULE)
+        ensure_dir_tree(INTERNAL_SCRIPT_DIR)
+        internal_driver_config = config_with_path(config, "drivers", INTERNAL_DRIVER_DIR)
+        internal_module_config = config_with_path(config, "modules", INTERNAL_MODULE_DIR)
+        ensure_custom_driver_dir(internal_driver_config)
+        ensure_custom_module_dir(internal_module_config)
         tune_gc()
 
         load_builtin_modules(executor, ctx)
-        loaded_drivers = load_custom_drivers(executor, ctx, config)
-        ctx.log("Loaded custom drivers: %s" % ", ".join(loaded_drivers))
+        internal_drivers = load_custom_drivers(executor, ctx, internal_driver_config)
+        ctx.log("Loaded internal drivers: %s" % ", ".join(internal_drivers))
         tune_gc()
 
-        loaded_custom = load_custom_modules(executor, ctx, config)
-        ctx.log("Loaded custom modules: %s" % ", ".join(loaded_custom))
+        internal_modules = load_custom_modules(executor, ctx, internal_module_config)
+        ctx.log("Loaded internal modules: %s" % ", ".join(internal_modules))
         tune_gc()
+
+        if storage_root:
+            sd_drivers = storage_root + "/drivers"
+            if dir_exists(sd_drivers):
+                external_config = config_with_path(config, "drivers", sd_drivers)
+                loaded = load_custom_drivers(executor, ctx, external_config)
+                ctx.log("Loaded SD drivers: %s" % ", ".join(loaded))
+                tune_gc()
+
+            sd_modules = storage_root + "/modules"
+            if dir_exists(sd_modules):
+                external_config = config_with_path(config, "modules", sd_modules)
+                loaded = load_custom_modules(executor, ctx, external_config)
+                ctx.log("Loaded SD modules: %s" % ", ".join(loaded))
+                tune_gc()
 
         executor.execute_script(boot_target)
         executor.trigger_event("system", "start")

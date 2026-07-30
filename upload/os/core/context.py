@@ -1,9 +1,10 @@
 # /os/core/context.py
 class Context:
-    def __init__(self, app_path="/sd/main", data_path="/sd/main", max_logs=32):
+    def __init__(self, app_path="/programs/scripts", data_path="/programs/scripts", max_logs=32):
         self.vars = {}       # Stores script variables
         self.app_path = app_path
         self.data_path = data_path
+        self.config = None
         self.logs = []
         self.max_logs = max(0, int(max_logs))
 

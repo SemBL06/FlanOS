@@ -15,7 +15,7 @@ except:
 
 import time
 
-from core.storage.csv import append_csv
+from _csv_storage import append_csv
 from _wifi_runtime import ensure_wifi, get_ip_address
 
 STATE = {
