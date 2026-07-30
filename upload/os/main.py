@@ -10,7 +10,7 @@ if "/os" not in sys.path:
 if "os" not in sys.path:
     sys.path.insert(0, "os")
 
-from core.storage.config import ensure_main_config, get_config_path
+from core.storage.config import ensure_main_config
 from core.storage.sdcard import mount_boot_sd
 from core.context import Context
 from core.executor import Executor
@@ -23,7 +23,6 @@ from core.loaders.module_loader import (
 )
 BOOT_DIR = "/sd/main"
 BOOT_SCRIPT = BOOT_DIR + "/main.fl"
-BOOT_CONFIG = get_config_path()
 CUSTOM_DRIVER_DIR = "/sd/main/drivers"
 CUSTOM_MODULE_DIR = "/sd/main/modules"
 EXAMPLE_CUSTOM_MODULE = CUSTOM_MODULE_DIR + "/demo.py"
@@ -135,7 +134,8 @@ ctx = Context()
 executor = Executor(ctx)
 ctx.executor = executor  # needed for events
 
-mount_boot_sd(ctx)
+config = ensure_main_config()
+mount_boot_sd(ctx, config)
 ensure_dir(BOOT_DIR)
 ensure_file(BOOT_SCRIPT, DEFAULT_BOOT_SCRIPT)
 config = ensure_main_config()

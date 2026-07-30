@@ -676,6 +676,86 @@ def register_namespace_providers(ctx, namespace, module_name):
     return registered
 
 
+def register_custom_namespace(
+    executor,
+    ctx,
+    namespace,
+    module_name,
+    manifest,
+    path,
+    settings,
+    section,
+    file_name
+):
+    provider_only = is_provider_only_manifest(manifest)
+    registered = False
+
+    if provider_only:
+        manifest_store = get_context_manifest_store(ctx)
+        source_store = get_context_source_store(ctx)
+        manifest_store[module_name] = manifest
+        source_store[module_name] = path
+        registered = True
+    else:
+        get_module = namespace.get("get_module")
+        if not callable(get_module):
+            ctx.log("Custom module %s is missing get_module()" % file_name, "ERROR")
+            return False
+
+        try:
+            module_dict = get_module()
+        except Exception as e:
+            ctx.log("Custom module %s get_module failed: %s" % (module_name, e), "ERROR")
+            return False
+
+        if not validate_module_dict(ctx, module_name, module_dict):
+            return False
+
+        registered = register_module(
+            executor,
+            ctx,
+            module_name,
+            module_dict,
+            manifest,
+            path,
+            allow_override=bool(settings.get("allow_override", False))
+        )
+
+    if not registered:
+        return False
+
+    provider_registered = True
+    if provider_only:
+        provider_registered = register_namespace_providers(ctx, namespace, module_name)
+    else:
+        register_namespace_providers(ctx, namespace, module_name)
+
+    if provider_only and not provider_registered:
+        manifest_store = get_context_manifest_store(ctx)
+        source_store = get_context_source_store(ctx)
+        try:
+            del manifest_store[module_name]
+        except:
+            pass
+        try:
+            del source_store[module_name]
+        except:
+            pass
+        if section == "drivers":
+            try:
+                del sys.modules[file_name[:-3]]
+            except:
+                pass
+        ctx.log("Skipped custom provider %s" % module_name, "WARN")
+        return False
+
+    if provider_only:
+        ctx.log("Loaded custom provider %s" % module_name)
+    else:
+        ctx.log("Loaded custom module %s" % module_name)
+    return True
+
+
 def load_lazy_module(executor, ctx, name):
     store = get_context_lazy_store(ctx)
     entry = store.get(name)
@@ -702,6 +782,18 @@ def load_lazy_module(executor, ctx, name):
 
     manifest = normalize_manifest(name, get_manifest_from_namespace(namespace), "custom", path)
     module_name = manifest.get("name", name)
+
+    if not validate_manifest(ctx, manifest):
+        return False
+
+    from core.storage.config import ensure_main_config
+    settings = get_module_settings(ensure_main_config())
+    if not board_matches(manifest, settings):
+        ctx.log("Skipping module %s due to board mismatch" % module_name, "WARN")
+        return False
+    if not dependencies_met(manifest, executor):
+        ctx.log("Skipping module %s due to missing dependencies" % module_name, "WARN")
+        return False
 
     try:
         module_dict = get_module()
@@ -740,6 +832,7 @@ def load_custom_collection(executor, ctx, config=None, section="modules", defaul
     module_dir = get_custom_dir(config=config, section=section, default_paths=default_paths)
     ensure_dir_tree(module_dir)
     loaded = []
+    pending = []
     ctx.log("Custom %s dir: %s" % (label, module_dir))
     if module_dir and module_dir not in sys.path:
         sys.path.insert(0, module_dir)
@@ -812,73 +905,28 @@ def load_custom_collection(executor, ctx, config=None, section="modules", defaul
             continue
 
         if not dependencies_met(manifest, executor):
-            ctx.log("Skipping module %s due to missing dependencies" % module_name, "WARN")
+            pending.append({
+                "namespace": namespace,
+                "name": module_name,
+                "manifest": manifest,
+                "path": path,
+                "settings": settings,
+                "file_name": name
+            })
             continue
 
-        provider_only = is_provider_only_manifest(manifest)
-        registered = False
-
-        if provider_only:
-            manifest_store = get_context_manifest_store(ctx)
-            source_store = get_context_source_store(ctx)
-            manifest_store[module_name] = manifest
-            source_store[module_name] = path
-            registered = True
-        else:
-            get_module = namespace.get("get_module")
-            if not callable(get_module):
-                ctx.log("Custom module %s is missing get_module()" % name, "ERROR")
-                continue
-
-            try:
-                module_dict = get_module()
-            except Exception as e:
-                ctx.log("Custom module %s get_module failed: %s" % (module_name, e), "ERROR")
-                continue
-
-            if not validate_module_dict(ctx, module_name, module_dict):
-                continue
-
-            registered = register_module(
-                executor,
-                ctx,
-                module_name,
-                module_dict,
-                manifest,
-                path,
-                allow_override=bool(settings.get("allow_override", False))
-            )
-
-        if registered:
-            provider_registered = True
-            if provider_only:
-                provider_registered = register_namespace_providers(ctx, namespace, module_name)
-            else:
-                register_namespace_providers(ctx, namespace, module_name)
-
-            if provider_only and not provider_registered:
-                manifest_store = get_context_manifest_store(ctx)
-                source_store = get_context_source_store(ctx)
-                try:
-                    del manifest_store[module_name]
-                except:
-                    pass
-                try:
-                    del source_store[module_name]
-                except:
-                    pass
-                if section == "drivers":
-                    try:
-                        del sys.modules[name[:-3]]
-                    except:
-                        pass
-                ctx.log("Skipped custom provider %s" % module_name, "WARN")
-            else:
-                loaded.append(module_name)
-                if provider_only:
-                    ctx.log("Loaded custom provider %s" % module_name)
-                else:
-                    ctx.log("Loaded custom module %s" % module_name)
+        if register_custom_namespace(
+            executor,
+            ctx,
+            namespace,
+            module_name,
+            manifest,
+            path,
+            settings,
+            section,
+            name
+        ):
+            loaded.append(module_name)
 
         namespace = None
         if gc is not None:
@@ -886,6 +934,40 @@ def load_custom_collection(executor, ctx, config=None, section="modules", defaul
                 gc.collect()
             except:
                 pass
+
+    while pending:
+        remaining = []
+        progress = False
+        i = 0
+        while i < len(pending):
+            entry = pending[i]
+            i += 1
+            if not dependencies_met(entry["manifest"], executor):
+                remaining.append(entry)
+                continue
+
+            if register_custom_namespace(
+                executor,
+                ctx,
+                entry["namespace"],
+                entry["name"],
+                entry["manifest"],
+                entry["path"],
+                entry["settings"],
+                section,
+                entry["file_name"]
+            ):
+                loaded.append(entry["name"])
+            progress = True
+
+        if not progress:
+            i = 0
+            while i < len(remaining):
+                entry = remaining[i]
+                i += 1
+                ctx.log("Skipping module %s due to missing dependencies" % entry["name"], "WARN")
+            break
+        pending = remaining
 
     return loaded
 

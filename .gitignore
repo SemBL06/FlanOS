@@ -18,3 +18,4 @@ Thumbs.db
 
 # Temporary files created by atomic storage writes
 *.tmp
+*.bak

@@ -1,10 +1,41 @@
+from core.storage.files import atomic_write, resolve_read_path
+
+
+def unescape_quoted(value):
+    result = ""
+    i = 0
+    while i < len(value):
+        char = value[i]
+        if char != "\\" or i + 1 >= len(value):
+            result += char
+            i += 1
+            continue
+
+        next_char = value[i + 1]
+        if next_char == "n":
+            result += "\n"
+        elif next_char == "r":
+            result += "\r"
+        elif next_char == "t":
+            result += "\t"
+        else:
+            result += next_char
+        i += 2
+
+    return result
+
+
 def parse_scalar(value):
+    if value == "{}":
+        return {}
+    if value == "[]":
+        return []
     if value == '""' or value == "''":
         return ""
 
     if len(value) >= 2:
         if (value[0] == '"' and value[-1] == '"') or (value[0] == "'" and value[-1] == "'"):
-            return value[1:-1].replace('\\"', '"')
+            return unescape_quoted(value[1:-1])
 
     if value == "true":
         return True
@@ -32,13 +63,15 @@ def format_scalar(value):
         return str(value)
 
     text = str(value)
+    text = text.replace("\\", "\\\\")
+    text = text.replace("\r", "\\r").replace("\n", "\\n")
     return '"' + text.replace('"', '\\"') + '"'
 
 
 def load_lines(filepath):
     lines = []
 
-    with open(filepath, "r") as f:
+    with open(resolve_read_path(filepath), "r") as f:
         for raw in f:
             line = raw.rstrip("\n").rstrip("\r")
 
@@ -141,6 +174,9 @@ def load_yaml(filepath):
     if not lines:
         return {}
 
+    if len(lines) == 1 and lines[0][1] in ("{}", "[]"):
+        return parse_scalar(lines[0][1])
+
     data, _ = parse_node(lines, 0, lines[0][0])
     return data
 
@@ -153,8 +189,15 @@ def write_node(f, value, indent):
             item = value[key]
 
             if isinstance(item, (dict, list)):
-                f.write("%s%s:\n" % (prefix, key))
-                write_node(f, item, indent + 2)
+                if item:
+                    f.write("%s%s:\n" % (prefix, key))
+                    write_node(f, item, indent + 2)
+                else:
+                    f.write("%s%s: %s\n" % (
+                        prefix,
+                        key,
+                        "[]" if isinstance(item, list) else "{}"
+                    ))
             else:
                 f.write("%s%s: %s\n" % (prefix, key, format_scalar(item)))
         return
@@ -162,12 +205,26 @@ def write_node(f, value, indent):
     if isinstance(value, list):
         for item in value:
             if isinstance(item, (dict, list)):
-                f.write("%s-\n" % prefix)
-                write_node(f, item, indent + 2)
+                if item:
+                    f.write("%s-\n" % prefix)
+                    write_node(f, item, indent + 2)
+                else:
+                    f.write("%s- %s\n" % (
+                        prefix,
+                        "[]" if isinstance(item, list) else "{}"
+                    ))
             else:
                 f.write("%s- %s\n" % (prefix, format_scalar(item)))
 
 
 def save_yaml(filepath, data):
-    with open(filepath, "w") as f:
+    def write(f):
+        if data == {}:
+            f.write("{}\n")
+            return
+        if data == []:
+            f.write("[]\n")
+            return
         write_node(f, data, 0)
+
+    atomic_write(filepath, write)

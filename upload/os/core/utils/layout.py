@@ -35,7 +35,9 @@ def resolve_axis(value, axis, text=None, width=DISPLAY_WIDTH, height=DISPLAY_HEI
         if keyword == "center":
             return text_start_x(text, width)
         if keyword == "right":
-            return max(0, width - 1)
+            if text is None:
+                return max(0, width - 1)
+            return max(0, width - len(str(text)))
     else:
         if keyword == "top":
             return 0

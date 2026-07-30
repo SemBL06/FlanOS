@@ -97,7 +97,7 @@ class Parser:
             return None
 
         # --- SET ---
-        elif line.startswith("set"):
+        elif line.startswith("set "):
             parts = line.split(" ", 3)
             var = parts[1]
 
@@ -149,7 +149,7 @@ class Parser:
             }
 
         # --- EVENT ---
-        if line.startswith("on "):
+        if line.startswith("on ") or line.startswith("event "):
             parts = line.split()
             return {
                 "type": "event",

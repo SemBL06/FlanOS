@@ -31,7 +31,7 @@ import modules.ui_core as ui_core_module
 import modules.ui.options as options_module
 import modules.ui.description as description_module
 from core.storage.yaml import load_yaml, save_yaml
-from core.storage.csv import read_csv
+from core.storage.csv import append_csv, read_csv
 from core.utils.layout import resolve_position, text_start_x
 from core.loaders.module_loader import load_builtin_modules, load_custom_drivers, load_custom_modules
 
@@ -240,6 +240,9 @@ def run():
     original_data = load_yaml("sd/scripts/data.yml")
     custom_override_path = "sd/main/modules/string.py"
     custom_broken_path = "sd/main/modules/broken.py"
+    storage_yaml_path = "sd/scripts/storage_regression.yml"
+    storage_csv_path = "sd/scripts/storage_regression.csv"
+    path_restore_script = "sd/scripts/path_restore.fl"
     json_server = None
     try:
         json_server = HTTPServer(("127.0.0.1", 8092), JsonHandler)
@@ -323,6 +326,12 @@ def run():
         }
 
         parser = Parser()
+        assert parser.parse_line("event system start") == {
+            "type": "event",
+            "module": "system",
+            "action": "start"
+        }
+        assert parser.parse_line("settings get")["type"] == "command"
         source = [
             'set total to (math add a=1 b=1)',
             'set loose_total to (math add 3 4)',
@@ -575,8 +584,35 @@ def run():
         assert any("[WARN] Careful Cool-Wifi" in log for log in ctx.logs)
         assert any("[DEBUG] Debug Cool-Wifi" in log for log in ctx.logs)
         assert text_start_x("Hello") == 5
-        assert resolve_position(position="top_right", text="Hello") == {"x": 15, "y": 0}
+        assert resolve_position(position="top_right", text="Hello") == {"x": 11, "y": 0}
         assert resolve_position(x="center", y="bottom", text="Hello") == {"x": 5, "y": 7}
+
+        storage_value = {
+            "empty_list": [],
+            "empty_dict": {},
+            "message": "first line\nsecond line"
+        }
+        save_yaml(storage_yaml_path, storage_value)
+        assert load_yaml(storage_yaml_path) == storage_value
+
+        append_csv(storage_csv_path, {
+            "literal_pipe": "A|B",
+            "multiline": "first line\nsecond line",
+            "items": ["A", "B|C"]
+        })
+        storage_rows = read_csv(storage_csv_path)
+        assert storage_rows[0]["literal_pipe"] == "A|B"
+        assert storage_rows[0]["multiline"] == "first line\nsecond line"
+        assert storage_rows[0]["items"] == ["A", "B|C"]
+
+        with open(path_restore_script, "w") as f:
+            f.write("# path restoration regression\n")
+        path_ctx = Context(app_path="parent/app", data_path="parent/data")
+        path_executor = Executor(path_ctx)
+        path_ctx.executor = path_executor
+        path_executor.execute_script(path_restore_script)
+        assert path_ctx.app_path == "parent/app"
+        assert path_ctx.data_path == "parent/data"
 
         website_ctx = Context(
             app_path="sd/scripts/website",
@@ -738,6 +774,11 @@ def run():
             os.remove(custom_broken_path)
         except:
             pass
+        for temporary_path in (storage_yaml_path, storage_csv_path, path_restore_script):
+            try:
+                os.remove(temporary_path)
+            except:
+                pass
 
 
 if __name__ == "__main__":

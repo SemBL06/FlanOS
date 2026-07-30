@@ -354,8 +354,12 @@ class SDCard:
 def mount_boot_sd(ctx=None, config=None):
     settings = get_boot_sd_config(config)
     target = settings.get("path", "/sd")
+    accessible = is_accessible(target)
 
-    if is_accessible(target):
+    if _MOUNT_STATE.get("mounted"):
+        return _MOUNT_STATE.get("path") or target
+
+    if machine is None and accessible:
         _MOUNT_STATE["mounted"] = True
         _MOUNT_STATE["path"] = target
         return target
@@ -392,5 +396,10 @@ def mount_boot_sd(ctx=None, config=None):
         _log(ctx, "Mounted SD card at %s" % target)
         return target
     except Exception as e:
+        if accessible:
+            _MOUNT_STATE["mounted"] = True
+            _MOUNT_STATE["path"] = target
+            _log(ctx, "Using existing %s path; SD mount was not verified: %s" % (target, e), "WARN")
+            return target
         _log(ctx, "SD bootstrap mount failed: %s" % e, "ERROR")
         return None
