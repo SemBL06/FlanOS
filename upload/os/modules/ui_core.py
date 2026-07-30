@@ -95,46 +95,7 @@ def get_clicked(ctx):
     return ""
 
 
-def get_pressed_name(ctx):
-    executor = getattr(ctx, "executor", None)
-    if executor is None:
-        return ""
-
-    previous = ctx.vars.get("_ui_button_prev", {})
-    if not isinstance(previous, dict):
-        previous = {}
-
-    controls = executor.modules.get("controls")
-    if not isinstance(controls, dict):
-        return ""
-
-    pressed = controls.get("pressed")
-    if not callable(pressed):
-        return ""
-
-    names = ("up", "down", "left", "right")
-    i = 0
-    while i < len(names):
-        name = names[i]
-        i += 1
-        try:
-            current = bool(pressed(ctx, state=name))
-        except:
-            current = False
-        prior = bool(previous.get(name, False))
-        previous[name] = current
-        if current and not prior:
-            ctx.vars["_ui_button_prev"] = previous
-            return name
-
-    ctx.vars["_ui_button_prev"] = previous
-    return ""
-
-
 def get_navigation_input(ctx):
-    pressed_name = get_pressed_name(ctx)
-    if pressed_name:
-        return pressed_name
     return get_clicked(ctx)
 
 

@@ -39,6 +39,7 @@ _R1_ILLEGAL_COMMAND = const(1 << 2)
 _TOKEN_CMD25 = const(0xFC)
 _TOKEN_STOP_TRAN = const(0xFD)
 _TOKEN_DATA = const(0xFE)
+_WRITE_TIMEOUT_MS = const(500)
 
 
 def _log(ctx, message, level="INFO"):
@@ -269,22 +270,32 @@ class SDCard:
         if (self.spi.read(1, 0xFF)[0] & 0x1F) != 0x05:
             self.cs(1)
             self.spi.write(b"\xff")
-            return
+            raise OSError("SD card rejected write")
 
-        while self.spi.read(1, 0xFF)[0] == 0:
-            pass
-
-        self.cs(1)
-        self.spi.write(b"\xff")
+        try:
+            self.wait_not_busy()
+        finally:
+            self.cs(1)
+            self.spi.write(b"\xff")
 
     def write_token(self, token):
         self.cs(0)
         self.spi.read(1, token)
         self.spi.write(b"\xff")
-        while self.spi.read(1, 0xFF)[0] == 0x00:
-            pass
-        self.cs(1)
-        self.spi.write(b"\xff")
+        try:
+            self.wait_not_busy()
+        finally:
+            self.cs(1)
+            self.spi.write(b"\xff")
+
+    def wait_not_busy(self):
+        remaining = _WRITE_TIMEOUT_MS
+        while remaining > 0:
+            if self.spi.read(1, 0xFF)[0] != 0:
+                return
+            time.sleep_ms(1)
+            remaining -= 1
+        raise OSError("timeout waiting for SD card write")
 
     def readblocks(self, block_num, buf):
         self.spi.write(b"\xff")

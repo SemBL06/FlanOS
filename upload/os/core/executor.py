@@ -344,15 +344,20 @@ class Executor:
 
         parser = Parser()
         script_dir = self.get_script_dir(filepath)
+        previous_app_path = self.ctx.app_path
+        previous_data_path = self.ctx.data_path
+        instructions = None
 
         self.ctx.app_path = script_dir
         self.ctx.data_path = script_dir
 
-        instructions = list(parser.parse_script(filepath))
         try:
+            instructions = list(parser.parse_script(filepath))
             self.execute(instructions)
         finally:
             instructions = None
+            self.ctx.app_path = previous_app_path
+            self.ctx.data_path = previous_data_path
             if gc is not None:
                 try:
                     gc.collect()

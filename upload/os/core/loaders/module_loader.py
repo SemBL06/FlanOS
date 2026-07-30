@@ -503,7 +503,7 @@ def run_autoconfigure(namespace, ctx, config):
             return hook(ctx, config)
         except Exception as e:
             ctx.log("Autoconfigure failed: %s" % e, "ERROR")
-    return config
+    return None
 
 
 def register_provider(ctx, kind, provider, source_name):
@@ -789,14 +789,18 @@ def load_custom_collection(executor, ctx, config=None, section="modules", defaul
         module_name = manifest.get("name", module_name)
         ctx.log("Custom module manifest name: %s" % module_name)
 
+        config_changed = False
         defaults = get_config_defaults_from_namespace(namespace)
         if defaults:
-            config = ensure_config_defaults(defaults)
+            config, config_changed = ensure_config_defaults(defaults, return_changed=True)
             settings = get_custom_settings(config=config, section=section, default_paths=default_paths)
 
         updated = run_autoconfigure(namespace, ctx, config)
         if isinstance(updated, dict):
             config = updated
+            config_changed = True
+
+        if config_changed:
             save_main_config(config)
             settings = get_custom_settings(config=config, section=section, default_paths=default_paths)
 

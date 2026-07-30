@@ -234,7 +234,7 @@ def probe(ctx):
 
 def autoconfigure(ctx, config):
     if not isinstance(config, dict):
-        return config
+        return None
 
     prefix = "lcd_i2c"
     settings = config.get("lcd_i2c", {})
@@ -258,10 +258,10 @@ def autoconfigure(ctx, config):
 
     current = settings.get("address", "auto")
     if current not in (None, "", "auto"):
-        return config
+        return None
 
     if machine is None:
-        return config
+        return None
 
     detected = _discover_address({
         "sda": _to_int(settings.get("sda", 0), 0),
@@ -271,8 +271,9 @@ def autoconfigure(ctx, config):
     if detected is not None:
         settings["address"] = _format_address(detected)
         ctx.log("Auto-detected %s address %s" % (prefix, settings["address"]))
+        return config
 
-    return config
+    return None
 
 
 def _ensure_lcd(ctx):

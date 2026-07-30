@@ -35,7 +35,7 @@ DEFAULT_CONFIG = {
             "path": "/sd",
             "sck": 18,
             "mosi": 19,
-            "miso": 15,
+            "miso": 16,
             "cs": 17
         }
     },
@@ -140,10 +140,10 @@ def ensure_main_config():
     return build_config(load_main_config())
 
 
-def ensure_config_defaults(defaults):
+def ensure_config_defaults(defaults, return_changed=False):
     data = ensure_main_config()
     if not isinstance(defaults, dict):
-        return data
+        return (data, False) if return_changed else data
 
-    merge_defaults(data, defaults)
-    return data
+    changed = merge_defaults(data, defaults)
+    return (data, changed) if return_changed else data
