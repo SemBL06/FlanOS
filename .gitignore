@@ -1,0 +1,20 @@
+# Python-generated files
+__pycache__/
+*.py[cod]
+
+# Local device configuration and secrets
+upload/sd/main/main.yml
+
+# Runtime-generated data
+upload/sd/scripts/**/data.csv
+upload/sd/scripts/**/data.yml
+upload/sd/scripts/**/networks.csv
+
+# Editor and OS metadata
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Temporary files created by atomic storage writes
+*.tmp

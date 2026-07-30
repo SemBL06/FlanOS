@@ -1,0 +1,45 @@
+storage:
+  sd:
+    driver: "sd_spi"
+    slot: 0
+    baudrate: 1000000
+    path: "/sd"
+    sck: 18
+    mosi: 19
+    miso: 16
+    cs: 17
+display:
+  main:
+    driver: "lcd_i2c"
+    sda: 14
+    scl: 15
+    address: "auto"
+    rows: 4
+    cols: 20
+    freq: 400000
+buttons:
+  left: 0
+  right: 1
+  up: 2
+  down: 3
+  buttons_active_low: true
+wifi:
+  SSID: ""
+  Password: ""
+input:
+output:
+comm:
+fetch:
+  updates_url: ""
+drivers:
+  enabled: true
+  allow_override: false
+  path: "/sd/main/drivers"
+  board: "generic"
+modules:
+  enabled: true
+  allow_override: false
+  path: "/sd/main/modules"
+  board: "generic"
+system:
+  board: "generic"
