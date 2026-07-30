@@ -32,13 +32,13 @@ def normalize_file_alias(ctx, file=None):
 def load_data_file(ctx, file=None):
     path = normalize_file_alias(ctx, file)
     if path == get_config_path():
-        return path, ensure_main_config()
+        return path, ensure_main_config(ctx)
     return path, load_yaml(path)
 
 
-def save_data_file(path, data):
+def save_data_file(ctx, path, data):
     if path == get_config_path():
-        save_main_config(data)
+        save_main_config(data, ctx)
     else:
         save_yaml(path, data)
 
@@ -83,7 +83,7 @@ def data_save(ctx, *positional, file=None, path=None, value=None):
     data_path, data = load_data_file(ctx, file=file)
     resolved = ctx.executor.resolve(value)
     set_path_value(data, path, resolved)
-    save_data_file(data_path, data)
+    save_data_file(ctx, data_path, data)
     ctx.log("Saved %s to %s" % (path, data_path))
     return resolved
 
@@ -104,7 +104,7 @@ def data_append(ctx, *positional, file=None, path=None, value=None):
 
     current.append(ctx.executor.resolve(value))
     set_path_value(data, path, current)
-    save_data_file(data_path, data)
+    save_data_file(ctx, data_path, data)
     ctx.log("Appended %s to %s" % (path, data_path))
     return current
 

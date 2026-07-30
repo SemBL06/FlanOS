@@ -1,0 +1,11 @@
+fetch listen port=80 path="/"
+display clear
+while on
+    set maxPlayers to (fetch listen get field="maxPlayers")
+    set amountOnline to (fetch listen get field="amountOnline")
+    display print "online: {amountOnline}/{maxPlayers}" 0 0
+    display print (fetch listen get field="port") 0 1
+    set onlinePlayers to (fetch listen get field="onlinePlayers")
+    display print onlinePlayers 0 2
+    system sleep 5000
+end

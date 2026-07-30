@@ -3,6 +3,8 @@ try:
 except:
     machine = None
 
+import time
+
 from core.storage.config import ensure_main_config
 
 BUTTON_NAMES = ("up", "down", "left", "right")
@@ -18,6 +20,10 @@ class MachineButtonBackend:
 
         button_config = config.get("buttons", {})
         buttons_active_low = button_config.get("buttons_active_low", True)
+        try:
+            self.debounce_ms = max(0, int(button_config.get("debounce_ms", 25)))
+        except:
+            self.debounce_ms = 25
 
         i = 0
         while i < len(BUTTON_NAMES):
@@ -80,6 +86,7 @@ class MachineButtonBackend:
         return snapshot
 
     def get_clicked(self):
+        clicked = ""
         i = 0
         while i < len(BUTTON_NAMES):
             name = BUTTON_NAMES[i]
@@ -87,12 +94,20 @@ class MachineButtonBackend:
 
             current = self.get_state(name)
             previous = self.previous.get(name, False)
+
+            if current != previous and self.debounce_ms:
+                try:
+                    time.sleep_ms(self.debounce_ms)
+                except:
+                    time.sleep(self.debounce_ms / 1000)
+                current = self.get_state(name)
+
             self.previous[name] = current
 
-            if current and not previous:
-                return name
+            if not clicked and current and not previous:
+                clicked = name
 
-        return ""
+        return clicked
 
 
 def reset_backend():
@@ -172,7 +187,7 @@ def get_backend(ctx):
         return None
 
     try:
-        AUTO_BACKEND = MachineButtonBackend(ensure_main_config())
+        AUTO_BACKEND = MachineButtonBackend(ensure_main_config(ctx))
         AUTO_BACKEND_ERROR = ""
         return AUTO_BACKEND
     except Exception as e:
@@ -187,7 +202,7 @@ def get_backend_status(ctx):
         return {
             "available": False,
             "error": AUTO_BACKEND_ERROR,
-            "config": ensure_main_config().get("buttons", {}),
+            "config": ensure_main_config(ctx).get("buttons", {}),
             "state": {}
         }
 

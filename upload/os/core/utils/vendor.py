@@ -1,6 +1,8 @@
 VENDOR_FILES = (
-    "/sd/main/Resources/mac.txt",
-    "sd/main/Resources/mac.txt"
+    "/programs/modules/Resources/mac.txt",
+    "programs/modules/Resources/mac.txt",
+    "/sd/modules/Resources/mac.txt",
+    "sd/modules/Resources/mac.txt"
 )
 
 FALLBACK_PREFIXES = {

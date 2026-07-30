@@ -11,13 +11,13 @@ except:
 
 
 CUSTOM_DRIVER_PATHS = (
-    "/sd/main/drivers",
-    "sd/main/drivers"
+    "/programs/drivers",
+    "programs/drivers"
 )
 
 CUSTOM_MODULE_PATHS = (
-    "/sd/main/modules",
-    "sd/main/modules"
+    "/programs/modules",
+    "programs/modules"
 )
 
 BUILTIN_MODULE_SPECS = (
@@ -28,7 +28,6 @@ BUILTIN_MODULE_SPECS = (
     ("controls", "modules.controls"),
     ("ui", "modules.ui_core"),
     ("config", "modules.config"),
-    ("csv", "modules.csv"),
     ("data", "modules.data"),
     ("comm", "modules.comm"),
     ("input", "modules.input"),
@@ -38,6 +37,15 @@ BUILTIN_MODULE_SPECS = (
     ("string", "modules.string"),
     ("options", "modules.ui.options"),
     ("description", "modules.ui.description")
+)
+
+EAGER_BUILTIN_MODULES = (
+    "display",
+    "log",
+    "system",
+    "button",
+    "controls",
+    "ui"
 )
 
 MANIFEST_FIELDS = {
@@ -51,6 +59,7 @@ MANIFEST_FIELDS = {
 
 LAZY_CUSTOM_MODULES = (
     "clock",
+    "csv",
     "fetch",
     "keyboard",
     "mouse",
@@ -382,7 +391,8 @@ def dependencies_met(manifest, executor):
     dependencies = manifest.get("dependencies", [])
     i = 0
     while i < len(dependencies):
-        if dependencies[i] not in executor.modules:
+        dependency = dependencies[i]
+        if dependency not in executor.modules and not executor.ensure_module_loaded(dependency):
             return False
         i += 1
     return True
@@ -410,6 +420,18 @@ def register_module(executor, ctx, name, module_dict, manifest, source, allow_ov
         ctx.log("Skipping module override for %s" % name, "WARN")
         return False
 
+    lazy_store = get_context_lazy_store(ctx)
+    lazy_entry = lazy_store.get(name)
+    if isinstance(lazy_entry, dict) and lazy_entry.get("source") == "builtin" and not allow_override:
+        ctx.log("Skipping module override for %s" % name, "WARN")
+        return False
+
+    if allow_override and name in lazy_store:
+        try:
+            del lazy_store[name]
+        except:
+            pass
+
     executor.register_module(name, module_dict)
     manifest_store = get_context_manifest_store(ctx)
     source_store = get_context_source_store(ctx)
@@ -418,8 +440,13 @@ def register_module(executor, ctx, name, module_dict, manifest, source, allow_ov
     return True
 
 
-def register_lazy_module(ctx, name, path, source="custom"):
+def register_lazy_module(ctx, name, path, source="custom", allow_override=False):
     store = get_context_lazy_store(ctx)
+    manifests = get_context_manifest_store(ctx)
+    if (name in store or name in manifests) and not allow_override:
+        ctx.log("Skipping module override for %s" % name, "WARN")
+        return False
+
     store[name] = {
         "path": path,
         "source": source
@@ -432,6 +459,19 @@ def register_lazy_module(ctx, name, path, source="custom"):
     return True
 
 
+def register_lazy_builtin(ctx, name, import_path):
+    store = get_context_lazy_store(ctx)
+    store[name] = {
+        "path": import_path,
+        "source": "builtin"
+    }
+
+    manifest_store = get_context_manifest_store(ctx)
+    source_store = get_context_source_store(ctx)
+    manifest_store[name] = normalize_manifest(name, {}, "builtin", import_path)
+    source_store[name] = "builtin:%s" % import_path
+
+
 def import_builtin_module(path):
     module = __import__(path, None, None, ["get_module"])
     return module
@@ -442,6 +482,10 @@ def load_builtin_modules(executor, ctx):
     while i < len(BUILTIN_MODULE_SPECS):
         name, path = BUILTIN_MODULE_SPECS[i]
         i += 1
+
+        if name not in EAGER_BUILTIN_MODULES:
+            register_lazy_builtin(ctx, name, path)
+            continue
 
         module_ref = import_builtin_module(path)
         module_dict = module_ref.get_module()
@@ -503,7 +547,7 @@ def run_autoconfigure(namespace, ctx, config):
             return hook(ctx, config)
         except Exception as e:
             ctx.log("Autoconfigure failed: %s" % e, "ERROR")
-    return config
+    return None
 
 
 def register_provider(ctx, kind, provider, source_name):
@@ -513,7 +557,7 @@ def register_provider(ctx, kind, provider, source_name):
     if kind == "display":
         try:
             from core.storage.config import ensure_main_config
-            config = ensure_main_config()
+            config = ensure_main_config(ctx)
             display = config.get("display", {})
             buttons = config.get("buttons", {})
             if isinstance(display, dict):
@@ -676,6 +720,89 @@ def register_namespace_providers(ctx, namespace, module_name):
     return registered
 
 
+def register_custom_namespace(
+    executor,
+    ctx,
+    namespace,
+    module_name,
+    manifest,
+    path,
+    settings,
+    section,
+    file_name
+):
+    provider_only = is_provider_only_manifest(manifest)
+    registered = False
+
+    if provider_only:
+        manifest_store = get_context_manifest_store(ctx)
+        source_store = get_context_source_store(ctx)
+        if module_name in source_store and not settings.get("allow_override", False):
+            ctx.log("Skipping module override for %s" % module_name, "WARN")
+            return False
+        manifest_store[module_name] = manifest
+        source_store[module_name] = path
+        registered = True
+    else:
+        get_module = namespace.get("get_module")
+        if not callable(get_module):
+            ctx.log("Custom module %s is missing get_module()" % file_name, "ERROR")
+            return False
+
+        try:
+            module_dict = get_module()
+        except Exception as e:
+            ctx.log("Custom module %s get_module failed: %s" % (module_name, e), "ERROR")
+            return False
+
+        if not validate_module_dict(ctx, module_name, module_dict):
+            return False
+
+        registered = register_module(
+            executor,
+            ctx,
+            module_name,
+            module_dict,
+            manifest,
+            path,
+            allow_override=bool(settings.get("allow_override", False))
+        )
+
+    if not registered:
+        return False
+
+    provider_registered = True
+    if provider_only:
+        provider_registered = register_namespace_providers(ctx, namespace, module_name)
+    else:
+        register_namespace_providers(ctx, namespace, module_name)
+
+    if provider_only and not provider_registered:
+        manifest_store = get_context_manifest_store(ctx)
+        source_store = get_context_source_store(ctx)
+        try:
+            del manifest_store[module_name]
+        except:
+            pass
+        try:
+            del source_store[module_name]
+        except:
+            pass
+        if section == "drivers":
+            try:
+                del sys.modules[file_name[:-3]]
+            except:
+                pass
+        ctx.log("Skipped custom provider %s" % module_name, "WARN")
+        return False
+
+    if provider_only:
+        ctx.log("Loaded custom provider %s" % module_name)
+    else:
+        ctx.log("Loaded custom module %s" % module_name)
+    return True
+
+
 def load_lazy_module(executor, ctx, name):
     store = get_context_lazy_store(ctx)
     entry = store.get(name)
@@ -686,14 +813,42 @@ def load_lazy_module(executor, ctx, name):
     if not isinstance(path, str) or not path:
         return False
 
-    try:
-        namespace = import_custom_namespace(name)
-    except Exception:
+    source = entry.get("source", "custom")
+    if source == "builtin":
         try:
-            namespace = read_custom_namespace(path)
+            module_ref = import_builtin_module(path)
+            module_dict = module_ref.get_module()
         except Exception as e:
-            ctx.log("Failed to load lazy module %s: %s" % (name, e), "ERROR")
+            ctx.log("Failed to load built-in module %s: %s" % (name, e), "ERROR")
             return False
+
+        if not validate_module_dict(ctx, name, module_dict):
+            return False
+
+        manifest = normalize_manifest(name, {}, "builtin", path)
+        if not register_module(
+            executor,
+            ctx,
+            name,
+            module_dict,
+            manifest,
+            "builtin:%s" % path,
+            allow_override=True
+        ):
+            return False
+
+        if gc is not None:
+            try:
+                gc.collect()
+            except:
+                pass
+        return True
+
+    try:
+        namespace = read_custom_namespace(path)
+    except Exception as e:
+        ctx.log("Failed to load lazy module %s: %s" % (name, e), "ERROR")
+        return False
 
     get_module = namespace.get("get_module")
     if not callable(get_module):
@@ -702,6 +857,18 @@ def load_lazy_module(executor, ctx, name):
 
     manifest = normalize_manifest(name, get_manifest_from_namespace(namespace), "custom", path)
     module_name = manifest.get("name", name)
+
+    if not validate_manifest(ctx, manifest):
+        return False
+
+    from core.storage.config import ensure_main_config
+    settings = get_module_settings(ensure_main_config(ctx))
+    if not board_matches(manifest, settings):
+        ctx.log("Skipping module %s due to board mismatch" % module_name, "WARN")
+        return False
+    if not dependencies_met(manifest, executor):
+        ctx.log("Skipping module %s due to missing dependencies" % module_name, "WARN")
+        return False
 
     try:
         module_dict = get_module()
@@ -740,6 +907,7 @@ def load_custom_collection(executor, ctx, config=None, section="modules", defaul
     module_dir = get_custom_dir(config=config, section=section, default_paths=default_paths)
     ensure_dir_tree(module_dir)
     loaded = []
+    pending = []
     ctx.log("Custom %s dir: %s" % (label, module_dir))
     if module_dir and module_dir not in sys.path:
         sys.path.insert(0, module_dir)
@@ -747,12 +915,6 @@ def load_custom_collection(executor, ctx, config=None, section="modules", defaul
     entries, error = list_dir(module_dir)
     if entries is None:
         ctx.log("Unable to list custom %s dir: %s (%s)" % (label, module_dir, error), "ERROR")
-        sd_entries, _ = list_dir("/sd")
-        main_entries, _ = list_dir("/sd/main")
-        if sd_entries is not None:
-            ctx.log("Entries in /sd: %s" % ", ".join(sd_entries))
-        if main_entries is not None:
-            ctx.log("Entries in /sd/main: %s" % ", ".join(main_entries))
         return loaded
 
     ctx.log("Custom %s entries: %s" % (label, ", ".join(entries)))
@@ -769,9 +931,14 @@ def load_custom_collection(executor, ctx, config=None, section="modules", defaul
         module_name = name[:-3]
 
         if section == "modules" and module_name in LAZY_CUSTOM_MODULES:
-            register_lazy_module(ctx, module_name, path)
-            loaded.append(module_name)
-            ctx.log("Registered lazy module %s" % module_name)
+            if register_lazy_module(
+                ctx,
+                module_name,
+                path,
+                allow_override=bool(settings.get("allow_override", False))
+            ):
+                loaded.append(module_name)
+                ctx.log("Registered lazy module %s" % module_name)
             continue
 
         ctx.log("Loading custom module file %s" % path)
@@ -789,15 +956,19 @@ def load_custom_collection(executor, ctx, config=None, section="modules", defaul
         module_name = manifest.get("name", module_name)
         ctx.log("Custom module manifest name: %s" % module_name)
 
+        config_changed = False
         defaults = get_config_defaults_from_namespace(namespace)
         if defaults:
-            config = ensure_config_defaults(defaults)
+            config, config_changed = ensure_config_defaults(defaults, return_changed=True, ctx=ctx)
             settings = get_custom_settings(config=config, section=section, default_paths=default_paths)
 
         updated = run_autoconfigure(namespace, ctx, config)
         if isinstance(updated, dict):
             config = updated
-            save_main_config(config)
+            config_changed = True
+
+        if config_changed:
+            save_main_config(config, ctx)
             settings = get_custom_settings(config=config, section=section, default_paths=default_paths)
 
         if not validate_manifest(ctx, manifest):
@@ -808,73 +979,28 @@ def load_custom_collection(executor, ctx, config=None, section="modules", defaul
             continue
 
         if not dependencies_met(manifest, executor):
-            ctx.log("Skipping module %s due to missing dependencies" % module_name, "WARN")
+            pending.append({
+                "namespace": namespace,
+                "name": module_name,
+                "manifest": manifest,
+                "path": path,
+                "settings": settings,
+                "file_name": name
+            })
             continue
 
-        provider_only = is_provider_only_manifest(manifest)
-        registered = False
-
-        if provider_only:
-            manifest_store = get_context_manifest_store(ctx)
-            source_store = get_context_source_store(ctx)
-            manifest_store[module_name] = manifest
-            source_store[module_name] = path
-            registered = True
-        else:
-            get_module = namespace.get("get_module")
-            if not callable(get_module):
-                ctx.log("Custom module %s is missing get_module()" % name, "ERROR")
-                continue
-
-            try:
-                module_dict = get_module()
-            except Exception as e:
-                ctx.log("Custom module %s get_module failed: %s" % (module_name, e), "ERROR")
-                continue
-
-            if not validate_module_dict(ctx, module_name, module_dict):
-                continue
-
-            registered = register_module(
-                executor,
-                ctx,
-                module_name,
-                module_dict,
-                manifest,
-                path,
-                allow_override=bool(settings.get("allow_override", False))
-            )
-
-        if registered:
-            provider_registered = True
-            if provider_only:
-                provider_registered = register_namespace_providers(ctx, namespace, module_name)
-            else:
-                register_namespace_providers(ctx, namespace, module_name)
-
-            if provider_only and not provider_registered:
-                manifest_store = get_context_manifest_store(ctx)
-                source_store = get_context_source_store(ctx)
-                try:
-                    del manifest_store[module_name]
-                except:
-                    pass
-                try:
-                    del source_store[module_name]
-                except:
-                    pass
-                if section == "drivers":
-                    try:
-                        del sys.modules[name[:-3]]
-                    except:
-                        pass
-                ctx.log("Skipped custom provider %s" % module_name, "WARN")
-            else:
-                loaded.append(module_name)
-                if provider_only:
-                    ctx.log("Loaded custom provider %s" % module_name)
-                else:
-                    ctx.log("Loaded custom module %s" % module_name)
+        if register_custom_namespace(
+            executor,
+            ctx,
+            namespace,
+            module_name,
+            manifest,
+            path,
+            settings,
+            section,
+            name
+        ):
+            loaded.append(module_name)
 
         namespace = None
         if gc is not None:
@@ -882,6 +1008,40 @@ def load_custom_collection(executor, ctx, config=None, section="modules", defaul
                 gc.collect()
             except:
                 pass
+
+    while pending:
+        remaining = []
+        progress = False
+        i = 0
+        while i < len(pending):
+            entry = pending[i]
+            i += 1
+            if not dependencies_met(entry["manifest"], executor):
+                remaining.append(entry)
+                continue
+
+            if register_custom_namespace(
+                executor,
+                ctx,
+                entry["namespace"],
+                entry["name"],
+                entry["manifest"],
+                entry["path"],
+                entry["settings"],
+                section,
+                entry["file_name"]
+            ):
+                loaded.append(entry["name"])
+            progress = True
+
+        if not progress:
+            i = 0
+            while i < len(remaining):
+                entry = remaining[i]
+                i += 1
+                ctx.log("Skipping module %s due to missing dependencies" % entry["name"], "WARN")
+            break
+        pending = remaining
 
     return loaded
 

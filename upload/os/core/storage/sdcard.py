@@ -39,6 +39,7 @@ _R1_ILLEGAL_COMMAND = const(1 << 2)
 _TOKEN_CMD25 = const(0xFC)
 _TOKEN_STOP_TRAN = const(0xFD)
 _TOKEN_DATA = const(0xFE)
+_WRITE_TIMEOUT_MS = const(500)
 
 
 def _log(ctx, message, level="INFO"):
@@ -95,9 +96,18 @@ def dir_exists(path):
         return False
 
 
-def is_accessible(path="/sd"):
+def get_accessible_path(path="/sd"):
     target = normalize_mount_path(path)
-    return dir_exists(target) or dir_exists(target[1:])
+    if dir_exists(target):
+        return target
+    relative = target[1:]
+    if dir_exists(relative):
+        return relative
+    return None
+
+
+def is_accessible(path="/sd"):
+    return get_accessible_path(path) is not None
 
 
 def get_boot_sd_config(config=None):
@@ -269,22 +279,32 @@ class SDCard:
         if (self.spi.read(1, 0xFF)[0] & 0x1F) != 0x05:
             self.cs(1)
             self.spi.write(b"\xff")
-            return
+            raise OSError("SD card rejected write")
 
-        while self.spi.read(1, 0xFF)[0] == 0:
-            pass
-
-        self.cs(1)
-        self.spi.write(b"\xff")
+        try:
+            self.wait_not_busy()
+        finally:
+            self.cs(1)
+            self.spi.write(b"\xff")
 
     def write_token(self, token):
         self.cs(0)
         self.spi.read(1, token)
         self.spi.write(b"\xff")
-        while self.spi.read(1, 0xFF)[0] == 0x00:
-            pass
-        self.cs(1)
-        self.spi.write(b"\xff")
+        try:
+            self.wait_not_busy()
+        finally:
+            self.cs(1)
+            self.spi.write(b"\xff")
+
+    def wait_not_busy(self):
+        remaining = _WRITE_TIMEOUT_MS
+        while remaining > 0:
+            if self.spi.read(1, 0xFF)[0] != 0:
+                return
+            time.sleep_ms(1)
+            remaining -= 1
+        raise OSError("timeout waiting for SD card write")
 
     def readblocks(self, block_num, buf):
         self.spi.write(b"\xff")
@@ -343,11 +363,15 @@ class SDCard:
 def mount_boot_sd(ctx=None, config=None):
     settings = get_boot_sd_config(config)
     target = settings.get("path", "/sd")
+    accessible_path = get_accessible_path(target)
 
-    if is_accessible(target):
+    if _MOUNT_STATE.get("mounted"):
+        return _MOUNT_STATE.get("path") or target
+
+    if machine is None and accessible_path:
         _MOUNT_STATE["mounted"] = True
-        _MOUNT_STATE["path"] = target
-        return target
+        _MOUNT_STATE["path"] = accessible_path
+        return accessible_path
 
     if machine is None:
         _log(ctx, "SD bootstrap unavailable", "WARN")
@@ -381,5 +405,10 @@ def mount_boot_sd(ctx=None, config=None):
         _log(ctx, "Mounted SD card at %s" % target)
         return target
     except Exception as e:
+        if accessible_path:
+            _MOUNT_STATE["mounted"] = True
+            _MOUNT_STATE["path"] = accessible_path
+            _log(ctx, "Using existing %s path; SD mount was not verified: %s" % (target, e), "WARN")
+            return accessible_path
         _log(ctx, "SD bootstrap mount failed: %s" % e, "ERROR")
         return None

@@ -437,12 +437,29 @@ def system_memory(ctx):
 
 
 def scripts(ctx, *positional, path=None):
-    path = pick_arg(positional, 0, path, "/sd/scripts")
+    path = pick_arg(positional, 0, path)
     results = []
-    collect_scripts(path, results)
+    roots = []
 
-    if not results and isinstance(path, str) and path.startswith("/sd/"):
-        collect_scripts(path[1:], results)
+    if path is not None:
+        roots.append(path)
+    else:
+        programs_root = getattr(ctx, "programs_path", "/programs")
+        roots.append(join_path(programs_root, "scripts"))
+
+        sd_root = getattr(ctx, "sd_path", None)
+        if isinstance(sd_root, str) and sd_root:
+            roots.append(join_path(sd_root, "scripts"))
+
+    i = 0
+    while i < len(roots):
+        current = roots[i]
+        i += 1
+        before = len(results)
+        collect_scripts(current, results)
+
+        if len(results) == before and isinstance(current, str) and current.startswith("/"):
+            collect_scripts(current[1:], results)
 
     i = 0
     while i < len(results):

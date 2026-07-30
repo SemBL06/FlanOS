@@ -13,8 +13,8 @@ def get_capability_provider(ctx, kind, name):
     return bucket.get(name)
 
 
-def get_device_config(kind, name):
-    config = ensure_main_config()
+def get_device_config(ctx, kind, name):
+    config = ensure_main_config(ctx)
     bucket = config.get(kind, {})
     if not isinstance(bucket, dict):
         return None
@@ -32,7 +32,7 @@ def set_value(ctx, *positional, name=None, **kwargs):
         ctx.log("Missing output name", "ERROR")
         return None
 
-    device = get_device_config("output", name)
+    device = get_device_config(ctx, "output", name)
     if not isinstance(device, dict):
         ctx.log("Unknown output %s" % name, "ERROR")
         return None
@@ -63,7 +63,7 @@ def get_value(ctx, *positional, name=None, **kwargs):
         ctx.log("Missing output name", "ERROR")
         return None
 
-    device = get_device_config("output", name)
+    device = get_device_config(ctx, "output", name)
     if not isinstance(device, dict):
         ctx.log("Unknown output %s" % name, "ERROR")
         return None

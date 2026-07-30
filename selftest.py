@@ -2,7 +2,7 @@ import os
 import sys
 
 sys.path.insert(0, "os")
-sys.path.insert(0, "sd/main/modules")
+sys.path.insert(0, "../sdcard/modules")
 
 from core.context import Context
 from core.executor import Executor
@@ -14,7 +14,6 @@ import modules.system as system_module
 import modules.button as button_module
 import modules.controls as controls_module
 import modules.config as config_module
-import modules.csv as csv_module
 import modules.data as data_module
 import modules.comm as comm_module
 import modules.input as input_module
@@ -31,9 +30,16 @@ import modules.ui_core as ui_core_module
 import modules.ui.options as options_module
 import modules.ui.description as description_module
 from core.storage.yaml import load_yaml, save_yaml
-from core.storage.csv import read_csv
+from _csv_storage import append_csv, read_csv
 from core.utils.layout import resolve_position, text_start_x
-from core.loaders.module_loader import load_builtin_modules, load_custom_drivers, load_custom_modules
+from core.loaders.module_loader import (
+    load_builtin_modules,
+    load_custom_drivers,
+    load_custom_modules,
+    read_custom_namespace
+)
+
+CSV_MODULE = read_custom_namespace("../sdcard/modules/csv.py").get("get_module")()
 
 import http.client
 import json
@@ -212,7 +218,7 @@ class JsonHandler(BaseHTTPRequestHandler):
 
 
 def run():
-    original_main_config = load_yaml("sd/main/main.yml")
+    original_main_config = load_yaml("config/main.yml")
     expected_ssid = ""
     if isinstance(original_main_config, dict):
         expected_ssid = original_main_config.get("wifi", {}).get("SSID", "")
@@ -235,11 +241,16 @@ def run():
     working_main_config["fetch"] = {
         "updates_url": "http://127.0.0.1:8092/updates"
     }
-    save_yaml("sd/main/main.yml", working_main_config)
-    data_file_exists = os.path.exists("sd/scripts/data.yml")
-    original_data = load_yaml("sd/scripts/data.yml")
-    custom_override_path = "sd/main/modules/string.py"
-    custom_broken_path = "sd/main/modules/broken.py"
+    save_yaml("config/main.yml", working_main_config)
+    data_file_exists = os.path.exists("../sdcard/scripts/data.yml")
+    original_data = load_yaml("../sdcard/scripts/data.yml")
+    custom_override_path = "programs/modules/string.py"
+    custom_broken_path = "programs/modules/broken.py"
+    dependent_module_path = "programs/modules/aaa_dependent.py"
+    dependency_module_path = "programs/modules/zzz_dependency.py"
+    storage_yaml_path = "../sdcard/scripts/storage_regression.yml"
+    storage_csv_path = "../sdcard/scripts/storage_regression.csv"
+    path_restore_script = "../sdcard/scripts/path_restore.fl"
     json_server = None
     try:
         json_server = HTTPServer(("127.0.0.1", 8092), JsonHandler)
@@ -248,20 +259,22 @@ def run():
         json_thread.start()
 
         try:
-            with open("sd/scripts/networks.csv", "w") as f:
+            with open("../sdcard/scripts/networks.csv", "w") as f:
                 f.write("")
         except:
             pass
 
         try:
-            with open("sd/scripts/website/data.csv", "w") as f:
+            with open("../sdcard/scripts/website/data.csv", "w") as f:
                 f.write("")
         except:
             pass
 
-        ctx = Context(app_path="sd/scripts", data_path="sd/scripts")
+        ctx = Context(app_path="../sdcard/scripts", data_path="../sdcard/scripts")
         executor = Executor(ctx)
         ctx.executor = executor
+        ctx.programs_path = "programs"
+        ctx.sd_path = "../sdcard"
         ctx.hid = FakeHID()
         ctx.buttons = FakeButtons()
         fake_runner = FakeScriptRunner()
@@ -276,7 +289,7 @@ def run():
         executor.register_module("controls", controls_module.get_module())
         executor.register_module("ui", ui_core_module.get_module())
         executor.register_module("config", config_module.get_module())
-        executor.register_module("csv", csv_module.get_module())
+        executor.register_module("csv", CSV_MODULE)
         executor.register_module("data", data_module.get_module())
         executor.register_module("comm", comm_module.get_module())
         executor.register_module("input", input_module.get_module())
@@ -323,6 +336,12 @@ def run():
         }
 
         parser = Parser()
+        assert parser.parse_line("event system start") == {
+            "type": "event",
+            "module": "system",
+            "action": "start"
+        }
+        assert parser.parse_line("settings get")["type"] == "command"
         source = [
             'set total to (math add a=1 b=1)',
             'set loose_total to (math add 3 4)',
@@ -400,7 +419,7 @@ def run():
             'set cleared to (display clear)',
             'set inverted to (display invert)',
             'set shape_result to (display shapes BOX text="Hello" x=center y=top)',
-            'set image_result to (display image image="sd/scripts/website/Resources/Website1/index.png" position=top_right)',
+            'set image_result to (display image image="../sdcard/scripts/website/Resources/Website1/index.png" position=top_right)',
             'set list_display to (display print scan)',
             'set left_alias to controls.left',
             'set left_pressed to (controls pressed state=left)',
@@ -575,17 +594,44 @@ def run():
         assert any("[WARN] Careful Cool-Wifi" in log for log in ctx.logs)
         assert any("[DEBUG] Debug Cool-Wifi" in log for log in ctx.logs)
         assert text_start_x("Hello") == 5
-        assert resolve_position(position="top_right", text="Hello") == {"x": 15, "y": 0}
+        assert resolve_position(position="top_right", text="Hello") == {"x": 11, "y": 0}
         assert resolve_position(x="center", y="bottom", text="Hello") == {"x": 5, "y": 7}
 
+        storage_value = {
+            "empty_list": [],
+            "empty_dict": {},
+            "message": "first line\nsecond line"
+        }
+        save_yaml(storage_yaml_path, storage_value)
+        assert load_yaml(storage_yaml_path) == storage_value
+
+        append_csv(storage_csv_path, {
+            "literal_pipe": "A|B",
+            "multiline": "first line\nsecond line",
+            "items": ["A", "B|C"]
+        })
+        storage_rows = read_csv(storage_csv_path)
+        assert storage_rows[0]["literal_pipe"] == "A|B"
+        assert storage_rows[0]["multiline"] == "first line\nsecond line"
+        assert storage_rows[0]["items"] == ["A", "B|C"]
+
+        with open(path_restore_script, "w") as f:
+            f.write("# path restoration regression\n")
+        path_ctx = Context(app_path="parent/app", data_path="parent/data")
+        path_executor = Executor(path_ctx)
+        path_ctx.executor = path_executor
+        path_executor.execute_script(path_restore_script)
+        assert path_ctx.app_path == "parent/app"
+        assert path_ctx.data_path == "parent/data"
+
         website_ctx = Context(
-            app_path="sd/scripts/website",
-            data_path="sd/scripts/website"
+            app_path="../sdcard/scripts/website",
+            data_path="../sdcard/scripts/website"
         )
         website_executor = Executor(website_ctx)
         website_ctx.executor = website_executor
         website_executor.register_module("website", website_module.get_module())
-        website_executor.register_module("csv", csv_module.get_module())
+        website_executor.register_module("csv", CSV_MODULE)
 
         result = website_module.start(website_ctx, port=8091, website="Website1")
         assert result == "online"
@@ -609,7 +655,7 @@ def run():
 
         sleep(0.2)
 
-        saved = read_csv("sd/scripts/website/data.csv")
+        saved = read_csv("../sdcard/scripts/website/data.csv")
         assert saved[0]["pudding"] == "Ofcourse I do!"
         assert saved[0]["name"] == "Sem"
         assert saved[0]["texture"] == "smooth"
@@ -639,7 +685,25 @@ def run():
                 '    return {"name": "broken", "dependencies": "not-a-list"}\n'
             )
 
-        loader_ctx = Context(app_path="sd/main", data_path="sd/main")
+        with open(dependent_module_path, "w") as f:
+            f.write(
+                'def get_module():\n'
+                '    return {"ping": lambda ctx: "dependent"}\n'
+                '\n'
+                'def get_manifest():\n'
+                '    return {"name": "aaa_dependent", "dependencies": ["zzz_dependency"]}\n'
+            )
+
+        with open(dependency_module_path, "w") as f:
+            f.write(
+                'def get_module():\n'
+                '    return {"ping": lambda ctx: "dependency"}\n'
+                '\n'
+                'def get_manifest():\n'
+                '    return {"name": "zzz_dependency", "dependencies": []}\n'
+            )
+
+        loader_ctx = Context(app_path="programs", data_path="programs", max_logs=128)
         loader_executor = Executor(loader_ctx)
         loader_ctx.executor = loader_executor
         load_builtin_modules(loader_executor, loader_ctx)
@@ -650,11 +714,26 @@ def run():
         assert "mouse" not in loader_executor.modules
         assert "website" not in loader_executor.modules
         assert "clock" not in loader_executor.modules
-        assert "comm" in loader_executor.modules
+        assert "comm" not in loader_executor.modules
         assert "ui" in loader_executor.modules
         assert "controls" in loader_executor.modules
-        loaded_drivers = load_custom_drivers(loader_executor, loader_ctx, original_main_config)
-        loaded_custom = load_custom_modules(loader_executor, loader_ctx, original_main_config)
+        assert "comm" in loader_ctx.vars["_lazy_modules"]
+        assert "data" in loader_ctx.vars["_lazy_modules"]
+        assert "math" in loader_ctx.vars["_lazy_modules"]
+        internal_config = dict(original_main_config)
+        internal_config["drivers"] = dict(original_main_config.get("drivers", {}))
+        internal_config["drivers"]["path"] = "programs/drivers"
+        internal_config["modules"] = dict(original_main_config.get("modules", {}))
+        internal_config["modules"]["path"] = "programs/modules"
+
+        sd_config = dict(original_main_config)
+        sd_config["modules"] = dict(original_main_config.get("modules", {}))
+        sd_config["modules"]["path"] = "../sdcard/modules"
+
+        loaded_drivers = load_custom_drivers(loader_executor, loader_ctx, internal_config)
+        loaded_internal = load_custom_modules(loader_executor, loader_ctx, internal_config)
+        loaded_sd = load_custom_modules(loader_executor, loader_ctx, sd_config)
+        loaded_custom = loaded_internal + loaded_sd
 
         assert "ultrasonic" in loaded_drivers
         assert "oled" in loaded_drivers
@@ -662,7 +741,10 @@ def run():
         assert "pn532" in loaded_drivers
         assert "sd_spi" in loaded_drivers
         assert "demo" in loaded_custom
+        assert "aaa_dependent" in loaded_custom
+        assert "zzz_dependency" in loaded_custom
         assert "fetch" in loaded_custom
+        assert "csv" in loaded_custom
         assert "wifi" in loaded_custom
         assert "bluetooth" in loaded_custom
         assert "keyboard" in loaded_custom
@@ -678,7 +760,11 @@ def run():
         assert "sd_spi" in loader_executor.modules
         assert "wifi" not in loader_executor.modules
         assert "bluetooth" not in loader_executor.modules
+        assert "csv" not in loader_executor.modules
+        assert loader_executor.ensure_module_loaded("csv") is True
+        assert "csv" in loader_executor.modules
         assert loader_executor.evaluate_expression("demo ping") == "pong"
+        assert loader_executor.evaluate_expression("aaa_dependent ping") == "dependent"
         assert loader_executor.resolve("demo.status") == "ready"
         assert loader_ctx.vars["_display_provider_name"] == "oled"
         assert "ultrasonic" in loader_ctx.vars["_capability_providers"]["input"]
@@ -714,20 +800,20 @@ def run():
             json_server.server_close()
         except:
             pass
-        save_yaml("sd/main/main.yml", original_main_config)
+        save_yaml("config/main.yml", original_main_config)
         if data_file_exists:
-            save_yaml("sd/scripts/data.yml", original_data)
+            save_yaml("../sdcard/scripts/data.yml", original_data)
         else:
             try:
-                os.remove("sd/scripts/data.yml")
+                os.remove("../sdcard/scripts/data.yml")
             except:
                 pass
         try:
-            os.remove("sd/scripts/networks.csv")
+            os.remove("../sdcard/scripts/networks.csv")
         except:
             pass
         try:
-            os.remove("sd/scripts/website/data.csv")
+            os.remove("../sdcard/scripts/website/data.csv")
         except:
             pass
         try:
@@ -738,6 +824,16 @@ def run():
             os.remove(custom_broken_path)
         except:
             pass
+        for module_path in (dependent_module_path, dependency_module_path):
+            try:
+                os.remove(module_path)
+            except:
+                pass
+        for temporary_path in (storage_yaml_path, storage_csv_path, path_restore_script):
+            try:
+                os.remove(temporary_path)
+            except:
+                pass
 
 
 if __name__ == "__main__":

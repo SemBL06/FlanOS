@@ -1,8 +1,8 @@
 from core.storage.yaml import load_yaml, save_yaml
 
 BOOT_CONFIG_PATHS = (
-    "sd/main/main.yml",
-    "/sd/main/main.yml"
+    "config/main.yml",
+    "/config/main.yml"
 )
 
 DEFAULT_CONFIG = {
@@ -35,7 +35,7 @@ DEFAULT_CONFIG = {
             "path": "/sd",
             "sck": 18,
             "mosi": 19,
-            "miso": 15,
+            "miso": 16,
             "cs": 17
         }
     },
@@ -49,13 +49,13 @@ DEFAULT_CONFIG = {
     "modules": {
         "enabled": True,
         "allow_override": False,
-        "path": "/sd/main/modules",
+        "path": "/programs/modules",
         "board": "generic"
     },
     "drivers": {
         "enabled": True,
         "allow_override": False,
-        "path": "/sd/main/drivers",
+        "path": "/programs/drivers",
         "board": "generic"
     },
     "system": {
@@ -132,18 +132,28 @@ def load_main_config():
     return load_yaml(get_config_path())
 
 
-def save_main_config(data):
+def save_main_config(data, ctx=None):
     save_yaml(get_config_path(), data)
+    if ctx is not None:
+        ctx.config = data
 
 
-def ensure_main_config():
-    return build_config(load_main_config())
+def ensure_main_config(ctx=None, refresh=False):
+    if ctx is not None and not refresh:
+        cached = getattr(ctx, "config", None)
+        if isinstance(cached, dict):
+            return cached
 
-
-def ensure_config_defaults(defaults):
-    data = ensure_main_config()
-    if not isinstance(defaults, dict):
-        return data
-
-    merge_defaults(data, defaults)
+    data = build_config(load_main_config())
+    if ctx is not None:
+        ctx.config = data
     return data
+
+
+def ensure_config_defaults(defaults, return_changed=False, ctx=None):
+    data = ensure_main_config(ctx)
+    if not isinstance(defaults, dict):
+        return (data, False) if return_changed else data
+
+    changed = merge_defaults(data, defaults)
+    return (data, changed) if return_changed else data
