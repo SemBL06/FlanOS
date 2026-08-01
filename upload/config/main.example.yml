@@ -17,7 +17,8 @@ display:
     rows: 4
     cols: 20
     freq: 400000
-buttons:
+controls:
+  driver: "buttons"
   left: 0
   right: 1
   up: 2

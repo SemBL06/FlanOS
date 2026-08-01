@@ -21,10 +21,9 @@ CUSTOM_MODULE_PATHS = (
 )
 
 BUILTIN_MODULE_SPECS = (
-    ("display", "modules.system"),
-    ("log", "modules.system"),
+    ("display", "modules.display"),
+    ("log", "modules.logger"),
     ("system", "modules.system"),
-    ("button", "modules.button"),
     ("controls", "modules.controls"),
     ("ui", "modules.ui_core"),
     ("config", "modules.config"),
@@ -43,7 +42,6 @@ EAGER_BUILTIN_MODULES = (
     "display",
     "log",
     "system",
-    "button",
     "controls",
     "ui"
 )
@@ -540,12 +538,26 @@ def register_provider(ctx, kind, provider, source_name):
     if not isinstance(provider, dict):
         return False
 
+    if kind == "controls":
+        try:
+            from core.storage.config import ensure_main_config
+            config = ensure_main_config(ctx)
+            controls = config.get("controls", {})
+            if not isinstance(controls, dict):
+                controls = {}
+            wanted = str(controls.get("driver", "buttons")).lower()
+            if wanted != str(source_name).lower():
+                return False
+        except:
+            return False
+
     if kind == "display":
         try:
             from core.storage.config import ensure_main_config
             config = ensure_main_config(ctx)
             display = config.get("display", {})
-            buttons = config.get("buttons", {})
+            controls = config.get("controls", {})
+            buttons = controls if isinstance(controls, dict) else {}
             if isinstance(display, dict):
                 matched_index = -1
                 matched_entry = None
@@ -679,6 +691,12 @@ def is_provider_only_manifest(manifest):
 
 def register_namespace_providers(ctx, namespace, module_name):
     registered = False
+
+    kind = "controls"
+    provider = get_capability_provider_from_namespace(namespace, ctx, kind)
+    if provider is not None:
+        if register_provider(ctx, kind, provider, module_name):
+            registered = True
 
     provider = get_display_provider_from_namespace(namespace, ctx)
     if provider is not None:

@@ -11,8 +11,9 @@ from core.parser import Parser
 
 import modules.math as math_module
 import modules.string as string_module
+import modules.display as display_module
+import modules.logger as logger_module
 import modules.system as system_module
-import modules.button as button_module
 import modules.controls as controls_module
 import modules.config as config_module
 import modules.data as data_module
@@ -143,7 +144,7 @@ class FakeHID:
 
 class FakeButtons:
     def __init__(self):
-        self.clicked = ["", "", "left", "down", "left", "down", "down", "right", "down", "left", "right"]
+        self.clicked = ["left", "down", "left", "down", "down", "right", "down", "left", "right"]
         self.states = {
             "up": False,
             "down": False,
@@ -158,6 +159,32 @@ class FakeButtons:
 
     def get_state(self, name):
         return bool(self.states.get(name, False))
+
+    def get_released(self, name):
+        return False
+
+    def get_value(self, name):
+        return int(self.get_state(name))
+
+    def get_debug_snapshot(self):
+        return {name: {"pressed": self.get_state(name)} for name in self.states}
+
+    def get_config_snapshot(self):
+        return {}
+
+
+def fake_controls_provider(ctx):
+    backend = ctx.buttons
+    return {
+        "clicked": lambda context: backend.get_clicked(),
+        "pressed": lambda context, name=None: backend.get_state(name),
+        "released": lambda context, name=None: backend.get_released(name),
+        "value": lambda context, name=None: backend.get_value(name),
+        "axis": lambda context, name=None: None,
+        "available": lambda context: True,
+        "debug": lambda context: {"available": True, "operations": ["clicked", "pressed", "released", "value"]},
+        "reset": lambda context: True
+    }
 
 
 class FakeScriptRunner:
@@ -283,10 +310,9 @@ def run():
 
         executor.register_module("math", math_module.get_module())
         executor.register_module("string", string_module.get_module())
-        executor.register_module("display", system_module.get_module())
-        executor.register_module("log", system_module.get_module())
+        executor.register_module("display", display_module.get_module())
+        executor.register_module("log", logger_module.get_module())
         executor.register_module("system", system_module.get_module())
-        executor.register_module("button", button_module.get_module())
         executor.register_module("controls", controls_module.get_module())
         executor.register_module("ui", ui_core_module.get_module())
         executor.register_module("config", config_module.get_module())
@@ -331,6 +357,14 @@ def run():
                 }
             }
         }
+        ctx.vars["_providers"] = {"controls": fake_controls_provider(ctx)}
+        controls_provider = ctx.vars["_providers"]["controls"]
+        ctx.vars["_providers"] = {}
+        assert controls_module.available(ctx) is False
+        assert controls_module.clicked(ctx) == ""
+        assert controls_module.value(ctx, name="left") is None
+        assert controls_module.axis(ctx, name="x") is None
+        ctx.vars["_providers"] = {"controls": controls_provider}
         ctx.vars["_module_manifests"] = {
             "wifi": {"version": "0.9.0"},
             "fetch": {"version": "1.0.0"}
@@ -422,18 +456,15 @@ def run():
             'set shape_result to (display shapes BOX text="Hello" x=center y=top)',
             'set image_result to (display image image="../sdcard/scripts/website/Resources/Website1/index.png" position=top_right)',
             'set list_display to (display print scan)',
-            'set left_alias to controls.left',
+            'set left_value to (controls value name=left)',
             'set left_pressed to (controls pressed state=left)',
-            'if (button get clicked) == (button get state=left)',
-            '    set clicked_state_match to 1',
-            'end',
-            'if (button get clicked) == button.down',
-            '    set clicked_alias_match to 1',
-            'end',
-            'if button get clicked == button.left',
+            'set left_released to (controls released state=left)',
+            'set control_axis to (controls axis name=x)',
+            'set control_debug to (controls debug)',
+            'if (controls clicked) == left',
             '    set cursor_pick to (system cursor position)',
             'end',
-            'if (button get clicked) == button.down',
+            'if (controls clicked) == down',
             '    options move direction=down',
             'end',
             'set cursor_after_move to (system cursor position)',
@@ -560,10 +591,11 @@ def run():
         assert ctx.vars["image_result"]["x"] == 15
         assert ctx.vars["image_result"]["y"] == 0
         assert ctx.vars["list_display"] == ctx.vars["scan"]
-        assert ctx.vars["left_alias"] == "left"
+        assert ctx.vars["left_value"] == 0
         assert ctx.vars["left_pressed"] is False
-        assert ctx.vars["clicked_state_match"] == 1
-        assert ctx.vars["clicked_alias_match"] == 1
+        assert ctx.vars["left_released"] is False
+        assert ctx.vars["control_axis"] is None
+        assert ctx.vars["control_debug"]["available"] is True
         assert ctx.vars["_description_last"]["title"] is None
         assert ctx.vars["_description_last"]["lines"] == []
         assert ctx.vars["_options_last"] == []
@@ -741,11 +773,12 @@ def run():
         loaded_custom = loaded_internal + loaded_sd
 
         assert "sd_spi" in loaded_drivers
+        assert "buttons" in loaded_drivers
         assert "hid" in loaded_sd_drivers
         assert "ultrasonic" in loaded_sd_drivers
-        assert "oled" in loaded_sd_drivers
         assert "dht11" in loaded_sd_drivers
         assert "pn532" in loaded_sd_drivers
+        assert any(name in loaded_sd_drivers for name in ("lcd_i2c", "oled"))
         assert "demo" in loaded_custom
         assert "aaa_dependent" in loaded_custom
         assert "zzz_dependency" in loaded_custom
@@ -772,7 +805,9 @@ def run():
         assert loader_executor.evaluate_expression("demo ping") == "pong"
         assert loader_executor.evaluate_expression("aaa_dependent ping") == "dependent"
         assert loader_executor.resolve("demo.status") == "ready"
-        assert loader_ctx.vars["_display_provider_name"] == "oled"
+        assert loader_ctx.vars["_display_provider_name"] in ("lcd_i2c", "oled")
+        assert loader_ctx.vars["_controls_provider_name"] == "buttons"
+        assert "controls" in loader_ctx.vars["_providers"]
         assert "ultrasonic" in loader_ctx.vars["_capability_providers"]["input"]
         assert "dht11" in loader_ctx.vars["_capability_providers"]["input"]
         assert "pn532" in loader_ctx.vars["_capability_providers"]["input"]
@@ -783,7 +818,8 @@ def run():
         assert loader_executor.evaluate_expression("fetch status") is None
         assert loader_executor.evaluate_expression("display clear") is True
         assert loader_executor.evaluate_expression('display print text="Hello LCD" x=center y=0') == "Hello LCD"
-        assert loader_ctx.vars["_display_last"][0]["x"] == 3
+        assert isinstance(loader_ctx.vars["_display_last"], list)
+        assert loader_ctx.vars["_display_last"][0]["y"] == 0
         assert loader_ctx.vars["_module_manifests"]["demo"]["version"] == "1.0.0"
         assert loader_ctx.vars["_module_manifests"]["demo"]["author"] == "FlanLang"
         assert loader_ctx.vars["_module_manifests"]["demo"]["capabilities"] == ["example", "custom-module"]

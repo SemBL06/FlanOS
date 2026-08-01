@@ -1,5 +1,5 @@
 import builtins
-from modules.system import get_display_size
+from modules.display import get_display_size
 
 
 def capitalize_words(value):
@@ -85,12 +85,6 @@ def get_clicked(ctx):
         getter = controls.get("clicked")
         if callable(getter):
             return getter(ctx)
-
-    button = executor.modules.get("button")
-    if isinstance(button, dict):
-        getter = button.get("get")
-        if callable(getter):
-            return getter(ctx, "clicked")
 
     return ""
 

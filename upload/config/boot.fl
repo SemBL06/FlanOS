@@ -1,5 +1,5 @@
 display effect type duration=80
-display print text="Flan OS" x=center y=0
+display print text="FlanOS" x=center y=0
 
 set scripts to (system scripts)
 if display available

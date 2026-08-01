@@ -1,57 +1,93 @@
-import modules.button as button_module
+from core.utils.args import pick_arg
 
 
-def get(ctx, *positional, state=None, type=None):
-    return button_module.get(ctx, *positional, state=state, type=type)
+def get_provider(ctx):
+    providers = ctx.vars.get("_providers", {})
+    if isinstance(providers, dict):
+        provider = providers.get("controls")
+        if isinstance(provider, dict):
+            return provider
+    return None
+
+
+def call(ctx, operation, *args):
+    provider = get_provider(ctx)
+    if not isinstance(provider, dict):
+        if operation in ("clicked",):
+            return ""
+        if operation in ("pressed", "released", "available"):
+            return False
+        if operation in ("value", "axis"):
+            return None
+        return {"available": False, "error": "no controls provider", "operations": []}
+
+    action = provider.get(operation)
+    if not callable(action):
+        if operation == "clicked":
+            return ""
+        if operation in ("pressed", "released", "available"):
+            return False
+        if operation in ("value", "axis"):
+            return None
+        return {
+            "available": True,
+            "error": "unsupported operation: %s" % operation,
+            "operations": []
+        }
+
+    try:
+        return action(ctx, *args)
+    except Exception as e:
+        ctx.log("Controls %s failed: %s" % (operation, e), "ERROR")
+        if operation == "clicked":
+            return ""
+        if operation in ("pressed", "released", "available"):
+            return False
+        if operation in ("value", "axis"):
+            return None
+        return {"available": False, "error": str(e), "operations": []}
 
 
 def clicked(ctx):
-    return button_module.get(ctx, "clicked")
+    return call(ctx, "clicked")
 
 
-def pressed(ctx, *positional, state=None, type=None):
-    return button_module.get(ctx, "pressed", *positional, state=state, type=type)
+def pressed(ctx, *positional, state=None):
+    return call(ctx, "pressed", pick_arg(positional, 0, state))
 
 
-def state_value(ctx, *positional, state=None, type=None):
-    return button_module.get(ctx, "state", *positional, state=state, type=type)
+def released(ctx, *positional, state=None):
+    return call(ctx, "released", pick_arg(positional, 0, state))
 
 
-def raw(ctx, *positional, state=None, type=None):
-    return button_module.get(ctx, "raw", *positional, state=state, type=type)
+def value(ctx, *positional, name=None):
+    return call(ctx, "value", pick_arg(positional, 0, name))
 
 
-def debug(ctx):
-    return button_module.get(ctx, "debug")
+def axis(ctx, *positional, name=None):
+    return call(ctx, "axis", pick_arg(positional, 0, name))
 
 
 def available(ctx):
-    return button_module.get(ctx, "available")
+    return call(ctx, "available")
 
 
-def probe(ctx, *positional, pin=None):
-    if pin is None and positional:
-        pin = positional[0]
-    return button_module.get(ctx, "probe", pin)
+def debug(ctx):
+    return call(ctx, "debug")
 
 
 def reset(ctx):
-    return button_module.get(ctx, "reset")
+    return call(ctx, "reset")
 
 
 def get_module():
     return {
-        "get": get,
         "clicked": clicked,
         "pressed": pressed,
-        "state": state_value,
-        "raw": raw,
-        "debug": debug,
+        "released": released,
+        "value": value,
+        "axis": axis,
         "available": available,
-        "probe": probe,
-        "reset": reset,
-        "left": button_module.button_name("left"),
-        "right": button_module.button_name("right"),
-        "up": button_module.button_name("up"),
-        "down": button_module.button_name("down")
+        "debug": debug,
+        "reset": reset
     }
