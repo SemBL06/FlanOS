@@ -4,21 +4,6 @@ except:
     machine = None
 
 
-CONFIG_DEFAULTS = {
-    "display": {
-        "main": {
-            "driver": "oled",
-            "sda": 4,
-            "scl": 5,
-            "address": "auto",
-            "width": 128,
-            "height": 64,
-            "freq": 100000
-        }
-    }
-}
-
-
 _STATE = {
     "display": None,
     "mode": "offline",
@@ -492,10 +477,6 @@ def get_module():
     return {
         "get": get
     }
-
-
-def get_config_defaults():
-    return CONFIG_DEFAULTS
 
 
 def get_manifest():

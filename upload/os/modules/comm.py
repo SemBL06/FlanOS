@@ -9,22 +9,6 @@ def get_capability_provider(ctx, kind, name):
 
     return bucket.get(name)
 
-
-def list_providers(ctx):
-    store = ctx.vars.get("_capability_providers", {})
-    if not isinstance(store, dict):
-        return []
-
-    bucket = store.get("comm", {})
-    if not isinstance(bucket, dict):
-        return []
-
-    names = []
-    for name in bucket:
-        names.append(name)
-    return names
-
-
 def scan(ctx, *positional, provider=None, type=None, **kwargs):
     if provider is None:
         provider = type
@@ -73,5 +57,4 @@ def get_module():
     return {
         "scan": scan,
         "get": get,
-        "list": list_providers
     }

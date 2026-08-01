@@ -209,3 +209,9 @@ def get_backend(ctx):
             return None
 
     return None
+
+
+def get_module():
+    # HID is a support driver imported by the optional keyboard and mouse
+    # modules; it does not expose FlanLang commands itself.
+    return {}

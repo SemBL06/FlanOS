@@ -4,13 +4,8 @@ try:
 except:
     gc = None
 
-if "/os" not in sys.path:
-    sys.path.insert(0, "/os")
-if "os" not in sys.path:
-    sys.path.insert(0, "os")
-
-from core.storage.config import ensure_main_config, get_config_path
 from core.storage.sdcard import mount_boot_sd
+from core.storage.config import load_main_config, get_config_path
 from core.context import Context
 from core.executor import Executor
 from core.loaders.module_loader import (
@@ -26,56 +21,6 @@ INTERNAL_PROGRAMS_DIR = "/programs"
 INTERNAL_SCRIPT_DIR = INTERNAL_PROGRAMS_DIR + "/scripts"
 INTERNAL_DRIVER_DIR = INTERNAL_PROGRAMS_DIR + "/drivers"
 INTERNAL_MODULE_DIR = INTERNAL_PROGRAMS_DIR + "/modules"
-
-DEFAULT_BOOT_SCRIPT = """display print text="Flan OS" x=0 y=0
-set scripts to (system scripts)
-if display available
-    controls reset
-    set launch to ""
-    set selected to (ui options list=scripts field=name selected=0 right=continue)
-    while on
-        set selected to (ui options right=continue)
-        if (ui action) == "select"
-            set launch to selected
-            log info "Launching {launch.path}"
-            stop
-        end
-        if (controls pressed state=right)
-            set launch to selected
-            log info "Launching {launch.path}"
-            stop
-        end
-        if (controls pressed state=left)
-            set launch to selected
-            log info "Launching {launch.path}"
-            stop
-        end
-        system sleep 80
-    end
-    if launch
-        system run launch
-    end
-else
-    log warn "No display available; boot menu skipped"
-end
-"""
-
-def file_exists(path):
-    try:
-        with open(path, "r"):
-            return True
-    except:
-        return False
-
-
-def ensure_file(path, default_content):
-    if file_exists(path):
-        return
-
-    with open(path, "w") as f:
-        f.write(default_content)
-
-
 def tune_gc():
     if gc is None or not hasattr(gc, "collect"):
         return
@@ -109,10 +54,8 @@ def boot():
     boot_target = config_dir + "/boot.fl"
 
     try:
-        ensure_dir_tree(config_dir)
-        config = ensure_main_config(ctx)
+        config = load_main_config(ctx)
         storage_root = mount_boot_sd(ctx, config)
-        ensure_file(boot_target, DEFAULT_BOOT_SCRIPT)
         ctx.programs_path = INTERNAL_PROGRAMS_DIR
         ctx.sd_path = storage_root
 

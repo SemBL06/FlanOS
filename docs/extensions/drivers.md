@@ -42,15 +42,14 @@ Add the same standard `get_manifest()` used by custom modules, with a capability
 
 The loader recognises:
 
-- `get_config_defaults()` for missing default values;
-- `autoconfigure(ctx, config)` for safe hardware detection;
+- `autoconfigure(ctx, config)` for safe, in-memory hardware detection;
 - `get_display_provider(ctx)`;
 - `get_comm_provider(ctx)`;
 - `get_input_provider(ctx)`;
 - `get_output_provider(ctx)`;
 - `get_module()` when the driver also exposes direct commands.
 
-Autoconfiguration must fail safely. A missing sensor should not trap boot forever or rewrite working config with guesses.
+Autoconfiguration must fail safely. A missing sensor should not trap boot forever or rewrite the uploaded configuration with guesses.
 
 ## Driver checklist
 

@@ -3,6 +3,7 @@ import sys
 
 sys.path.insert(0, "os")
 sys.path.insert(0, "../sdcard/modules")
+sys.path.insert(0, "../sdcard/drivers")
 
 from core.context import Context
 from core.executor import Executor
@@ -727,19 +728,24 @@ def run():
         internal_config["modules"]["path"] = "programs/modules"
 
         sd_config = dict(original_main_config)
+        sd_driver_config = dict(original_main_config)
+        sd_driver_config["drivers"] = dict(original_main_config.get("drivers", {}))
+        sd_driver_config["drivers"]["path"] = "../sdcard/drivers"
         sd_config["modules"] = dict(original_main_config.get("modules", {}))
         sd_config["modules"]["path"] = "../sdcard/modules"
 
         loaded_drivers = load_custom_drivers(loader_executor, loader_ctx, internal_config)
+        loaded_sd_drivers = load_custom_drivers(loader_executor, loader_ctx, sd_driver_config)
         loaded_internal = load_custom_modules(loader_executor, loader_ctx, internal_config)
         loaded_sd = load_custom_modules(loader_executor, loader_ctx, sd_config)
         loaded_custom = loaded_internal + loaded_sd
 
-        assert "ultrasonic" in loaded_drivers
-        assert "oled" in loaded_drivers
-        assert "dht11" in loaded_drivers
-        assert "pn532" in loaded_drivers
         assert "sd_spi" in loaded_drivers
+        assert "hid" in loaded_sd_drivers
+        assert "ultrasonic" in loaded_sd_drivers
+        assert "oled" in loaded_sd_drivers
+        assert "dht11" in loaded_sd_drivers
+        assert "pn532" in loaded_sd_drivers
         assert "demo" in loaded_custom
         assert "aaa_dependent" in loaded_custom
         assert "zzz_dependency" in loaded_custom

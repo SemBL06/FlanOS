@@ -1,4 +1,4 @@
-from core.drivers.hid import get_backend, normalize_keys, sleep_ms
+from hid import get_backend, normalize_keys, sleep_ms
 
 
 def format_keys(keys):
