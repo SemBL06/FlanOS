@@ -526,20 +526,6 @@ def get_manifest_from_namespace(namespace):
     return {}
 
 
-def get_config_defaults_from_namespace(namespace):
-    getter = namespace.get("get_config_defaults")
-    if callable(getter):
-        result = getter()
-        if isinstance(result, dict):
-            return result
-
-    defaults = namespace.get("CONFIG_DEFAULTS")
-    if isinstance(defaults, dict):
-        return defaults
-
-    return {}
-
-
 def run_autoconfigure(namespace, ctx, config):
     hook = namespace.get("autoconfigure")
     if callable(hook):
@@ -897,8 +883,6 @@ def load_lazy_module(executor, ctx, name):
 
 
 def load_custom_collection(executor, ctx, config=None, section="modules", default_paths=None, label="module"):
-    from core.storage.config import ensure_config_defaults, save_main_config
-
     settings = get_custom_settings(config=config, section=section, default_paths=default_paths)
     if not settings.get("enabled", True):
         ctx.log("Custom %ss disabled" % label, "WARN")
@@ -956,19 +940,9 @@ def load_custom_collection(executor, ctx, config=None, section="modules", defaul
         module_name = manifest.get("name", module_name)
         ctx.log("Custom module manifest name: %s" % module_name)
 
-        config_changed = False
-        defaults = get_config_defaults_from_namespace(namespace)
-        if defaults:
-            config, config_changed = ensure_config_defaults(defaults, return_changed=True, ctx=ctx)
-            settings = get_custom_settings(config=config, section=section, default_paths=default_paths)
-
         updated = run_autoconfigure(namespace, ctx, config)
         if isinstance(updated, dict):
             config = updated
-            config_changed = True
-
-        if config_changed:
-            save_main_config(config, ctx)
             settings = get_custom_settings(config=config, section=section, default_paths=default_paths)
 
         if not validate_manifest(ctx, manifest):

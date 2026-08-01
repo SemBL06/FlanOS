@@ -1,4 +1,4 @@
-from core.drivers.hid import BUTTON_ALIASES, get_backend, normalize_button
+from hid import BUTTON_ALIASES, get_backend, normalize_button
 from core.utils.layout import resolve_position
 
 EDGE_DISTANCE = 4000

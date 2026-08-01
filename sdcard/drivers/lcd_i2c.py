@@ -4,21 +4,6 @@ except:
     machine = None
 
 
-CONFIG_DEFAULTS = {
-    "display": {
-        "main": {
-            "driver": "lcd_i2c",
-            "sda": 0,
-            "scl": 1,
-            "address": "auto",
-            "rows": 4,
-            "cols": 20,
-            "freq": 400000
-        }
-    }
-}
-
-
 _STATE = {
     "lcd": None,
     "mode": "offline",
@@ -407,10 +392,6 @@ def get_display_provider(ctx):
         "shapes": display_shapes,
         "image": display_image
     }
-
-
-def get_config_defaults():
-    return CONFIG_DEFAULTS
 
 
 def get_manifest():

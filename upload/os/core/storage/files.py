@@ -1,3 +1,5 @@
+"""Help for yaml.py"""
+
 try:
     import uos as fs
 except:
