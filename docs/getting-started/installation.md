@@ -67,3 +67,18 @@ Insert it before booting. Default Pico W wiring is SCK GP18, MOSI GP19, MISO GP1
 Press **Ctrl+D** in the MicroPython shell or reconnect power. Logs should appear in Thonny. No SD card? FlanOS continues with internal programs. No display? It logs that fact instead of dramatically fainting.
 
 If boot fails, check that `main.py` is at the device root, `config/main.yml` is valid YAML, and your pin numbers match the wiring.
+
+## Optional: build a compiled image
+
+The source tree can be uploaded directly during development. For a smaller
+device image, install `mpy-cross` into your Python environment, then run:
+
+```text
+python tools/build_mpy.py
+```
+
+The helper creates `dist/flanos-mpy-default/`. Upload the contents of its
+`upload/` directory to the device and copy its `sdcard/` contents to the
+optional SD card. `.fl` programs and non-Python resources are retained. `.mpy`
+files are only compatible with the MicroPython `.mpy` format and compiler
+settings reported in `BUILD_INFO.json`.

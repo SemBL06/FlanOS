@@ -68,7 +68,7 @@ LAZY_CUSTOM_MODULES = (
 
 def file_exists(path):
     try:
-        with open(path, "r"):
+        with open(path, "rb"):
             return True
     except:
         return False
@@ -224,19 +224,75 @@ def list_dir(path):
         return None, e
 
 
+MODULE_FILE_EXTENSIONS = (".py", ".mpy")
+
+
+def is_module_file(name):
+    if not isinstance(name, str) or name.startswith("_"):
+        return False
+
+    i = 0
+    while i < len(MODULE_FILE_EXTENSIONS):
+        if name.endswith(MODULE_FILE_EXTENSIONS[i]):
+            return True
+        i += 1
+    return False
+
+
+def module_name_from_file(name):
+    if not isinstance(name, str):
+        return ""
+
+    i = 0
+    while i < len(MODULE_FILE_EXTENSIONS):
+        extension = MODULE_FILE_EXTENSIONS[i]
+        if name.endswith(extension):
+            return name[:-len(extension)]
+        i += 1
+    return ""
+
+
+def select_module_entries(entries):
+    """Return one preferred file for each custom module name.
+
+    Source files win when a development directory temporarily contains both
+    representations. Compiled distributions normally contain only .mpy.
+    """
+    selected = {}
+    order = []
+    i = 0
+    while i < len(entries):
+        name = entries[i]
+        i += 1
+        if not is_module_file(name):
+            continue
+
+        module_name = module_name_from_file(name)
+        if not module_name:
+            continue
+
+        current = selected.get(module_name)
+        if current is None:
+            selected[module_name] = name
+            order.append(module_name)
+        elif name.endswith(".py") and current.endswith(".mpy"):
+            selected[module_name] = name
+
+    result = []
+    i = 0
+    while i < len(order):
+        module_name = order[i]
+        i += 1
+        result.append((selected[module_name], module_name))
+    return result
+
+
 def dir_has_module_files(path):
     entries, _ = list_dir(path)
     if not isinstance(entries, list):
         return False
 
-    i = 0
-    while i < len(entries):
-        name = entries[i]
-        if isinstance(name, str) and name.endswith(".py") and not name.startswith("_"):
-            return True
-        i += 1
-
-    return False
+    return len(select_module_entries(entries)) > 0
 
 
 def count_module_files(path):
@@ -244,15 +300,7 @@ def count_module_files(path):
     if not isinstance(entries, list):
         return 0
 
-    total = 0
-    i = 0
-    while i < len(entries):
-        name = entries[i]
-        i += 1
-        if isinstance(name, str) and name.endswith(".py") and not name.startswith("_"):
-            total += 1
-
-    return total
+    return len(select_module_entries(entries))
 
 
 def get_custom_settings(config=None, section="modules", default_paths=None):
@@ -492,6 +540,10 @@ def load_builtin_modules(executor, ctx):
 
 
 def read_custom_namespace(path):
+    if path.endswith(".mpy"):
+        file_name = path.rsplit("/", 1)[-1]
+        return import_custom_namespace(module_name_from_file(file_name))
+
     namespace = {
         "__file__": path,
         "__name__": "custom_module_%s" % path.replace("\\", "_").replace("/", "_")
@@ -921,16 +973,12 @@ def load_custom_collection(executor, ctx, config=None, section="modules", defaul
 
     ctx.log("Custom %s entries: %s" % (label, ", ".join(entries)))
 
+    selected_entries = select_module_entries(entries)
     i = 0
-    while i < len(entries):
-        name = entries[i]
+    while i < len(selected_entries):
+        name, module_name = selected_entries[i]
         i += 1
-
-        if not name.endswith(".py") or name.startswith("_"):
-            continue
-
         path = module_dir + "/" + name if not module_dir.endswith("/") else module_dir + name
-        module_name = name[:-3]
 
         if section == "modules" and module_name in LAZY_CUSTOM_MODULES:
             if register_lazy_module(

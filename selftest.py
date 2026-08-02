@@ -1,9 +1,12 @@
 import os
 import sys
+import tempfile
+from pathlib import Path
 
 sys.path.insert(0, "os")
 sys.path.insert(0, "../sdcard/modules")
 sys.path.insert(0, "../sdcard/drivers")
+sys.path.insert(0, "../tools")
 
 from core.context import Context
 from core.executor import Executor
@@ -38,8 +41,11 @@ from core.loaders.module_loader import (
     load_builtin_modules,
     load_custom_drivers,
     load_custom_modules,
-    read_custom_namespace
+    read_custom_namespace,
+    count_module_files,
+    select_module_entries
 )
+from build_mpy import ARTIFACT_NAME, is_skipped, python_sources
 
 CSV_MODULE = read_custom_namespace("../sdcard/modules/csv.py").get("get_module")()
 
@@ -246,6 +252,32 @@ class JsonHandler(BaseHTTPRequestHandler):
 
 
 def run():
+    assert select_module_entries(["demo.mpy", "demo.py", "_private.py", "notes.txt"]) == [
+        ("demo.py", "demo")
+    ]
+    assert select_module_entries(["demo.mpy"]) == [("demo.mpy", "demo")]
+
+    with tempfile.TemporaryDirectory() as temp_dir:
+        module_dir = Path(temp_dir)
+        (module_dir / "one.py").write_text("", encoding="utf-8")
+        (module_dir / "two.mpy").write_bytes(b"M\x06")
+        (module_dir / "_private.py").write_text("", encoding="utf-8")
+        assert count_module_files(str(module_dir)) == 2
+
+        assert ARTIFACT_NAME == "flanos-mpy-default"
+        assert is_skipped(Path("__pycache__") / "module.py")
+        assert is_skipped(Path("config") / "main.yml")
+        assert not is_skipped(Path("scripts") / "main.fl")
+
+        upload_tree = module_dir / "upload"
+        (upload_tree / "os").mkdir(parents=True)
+        (upload_tree / "main.py").write_text("", encoding="utf-8")
+        (upload_tree / "os" / "boot.py").write_text("", encoding="utf-8")
+        sources = list(python_sources(upload_tree, "upload"))
+        assert [(path.relative_to(upload_tree).as_posix(), relative.as_posix()) for path, relative in sources] == [
+            ("os/boot.py", "os/boot.py")
+        ]
+
     original_main_config = load_yaml("config/main.yml")
     expected_ssid = ""
     if isinstance(original_main_config, dict):

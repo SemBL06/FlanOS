@@ -2,6 +2,10 @@
 __pycache__/
 *.py[cod]
 
+# Generated MicroPython build artifacts
+build/
+dist/
+
 # Local device configuration and secrets
 upload/config/main.yml
 
