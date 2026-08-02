@@ -37,7 +37,7 @@ You should now see your computer on top and the board below.
 
 ## 3. Upload the device files
 
-Upload the **contents** of this repository’s `upload/` folder to the device root. When finished, the board should contain:
+Download the latest [release](https://github.com/SemBL06/FlanOS/releases), unzip and upload the `upload/` folder to the device root. When finished, the board should contain:
 
 ```text
 /main.py
