@@ -30,6 +30,7 @@ import website as website_module
 import fetch as fetch_module
 import keyboard as keyboard_module
 import mouse as mouse_module
+import hid as hid_driver
 import clock as clock_module
 import modules.ui_core as ui_core_module
 import modules.ui.options as options_module
@@ -148,6 +149,128 @@ class FakeHID:
         self.history.append(("mouse_scroll", amount))
 
 
+def test_hid_driver_helpers():
+    import types
+
+    module_names = (
+        "usb", "usb.device", "usb.device.core", "usb.device.hid", "usb.device.keyboard"
+    )
+    missing = object()
+    saved_modules = {name: sys.modules.get(name, missing) for name in module_names}
+    for name in module_names:
+        sys.modules.pop(name, None)
+    machine_stub = types.ModuleType("machine")
+    micropython_stub = types.ModuleType("micropython")
+    micropython_stub.const = lambda value: value
+    old_machine = sys.modules.get("machine", missing)
+    old_micropython = sys.modules.get("micropython", missing)
+    sys.modules["machine"] = machine_stub
+    sys.modules["micropython"] = micropython_stub
+    try:
+        import usb.device
+        from usb.device.hid import HIDInterface
+        from usb.device.keyboard import KeyboardInterface
+        assert callable(usb.device.get)
+        assert issubclass(KeyboardInterface, HIDInterface)
+    finally:
+        for name in module_names:
+            sys.modules.pop(name, None)
+            if saved_modules[name] is not missing:
+                sys.modules[name] = saved_modules[name]
+        for name, old_module in (("machine", old_machine), ("micropython", old_micropython)):
+            if old_module is missing:
+                sys.modules.pop(name, None)
+            else:
+                sys.modules[name] = old_module
+
+    code_values = {
+        "LEFT_UI": -8, "LEFT_CTRL": -1, "LEFT_SHIFT": -2, "R": 21,
+        "A": 4, "B": 5, "C": 6, "D": 7, "E": 8, "F": 9,
+        "G": 10, "H": 11, "I": 12, "J": 13, "K": 14, "L": 15,
+        "M": 16, "N": 17, "O": 18, "P": 19, "Q": 20, "S": 22,
+        "T": 23, "U": 24, "V": 25, "W": 26, "X": 27, "Y": 28,
+        "Z": 29, "N1": 30, "N2": 31, "N3": 32, "N4": 33,
+        "N5": 34, "N6": 35, "N7": 36, "N8": 37, "N9": 38,
+        "N0": 39, "ENTER": 40, "SPACE": 44, "MINUS": 45,
+        "EQUAL": 46, "OPEN_BRACKET": 47, "CLOSE_BRACKET": 48,
+        "BACKSLASH": 49, "SEMICOLON": 51, "QUOTE": 52, "GRAVE": 53,
+        "COMMA": 54, "DOT": 55, "SLASH": 56, "TAB": 43
+    }
+    fake_key_codes = type("FakeKeyCodes", (), code_values)
+    assert hid_driver.resolve_keycodes(["SUPER", "R"], fake_key_codes) == [-8, 21]
+    sequence = list(hid_driver.ascii_key_sequence("https://x", fake_key_codes))
+    assert sequence[0] == [11]
+    assert [fake_key_codes.LEFT_SHIFT, fake_key_codes.SEMICOLON] in sequence
+    assert [fake_key_codes.SLASH] in sequence
+    class FakeKeyboardInterface:
+        def __init__(self):
+            self.reports = []
+
+        def send_keys(self, keys, timeout_ms=100):
+            self.reports.append((list(keys), timeout_ms))
+            return True
+
+    fake_backend = hid_driver.MicroPythonHIDBackend.__new__(hid_driver.MicroPythonHIDBackend)
+    fake_backend.keyboard = FakeKeyboardInterface()
+    fake_backend.key_code = fake_key_codes
+    fake_backend.held_keys = []
+    fake_backend.keyboard_hold(["SUPER", "R"])
+    fake_backend.keyboard_type("A/")
+    assert fake_backend.keyboard.reports[:5] == [
+        ([-8, 21], hid_driver.HID_REPORT_TIMEOUT_MS),
+        ([-2, 4], hid_driver.HID_REPORT_TIMEOUT_MS),
+        ([], hid_driver.HID_REPORT_TIMEOUT_MS),
+        ([56], hid_driver.HID_REPORT_TIMEOUT_MS),
+        ([], hid_driver.HID_REPORT_TIMEOUT_MS)
+    ]
+    try:
+        list(hid_driver.ascii_key_sequence("é", fake_key_codes))
+        raise AssertionError("Non-ASCII keyboard text should be rejected")
+    except ValueError:
+        pass
+
+    class FakeHIDInterface:
+        def __init__(self, report, protocol=None, interface_str=None):
+            self.reports = []
+
+        def is_open(self):
+            return True
+
+        def send_report(self, report, timeout_ms=100):
+            self.reports.append((bytes(report), timeout_ms))
+            return True
+
+    mouse_type = hid_driver.make_mouse_interface(FakeHIDInterface)
+    fake_mouse = mouse_type()
+    fake_mouse.move_by(200, -130)
+    fake_mouse.scroll_by(-130)
+    fake_mouse.set_button("right", True)
+    assert [entry[0] for entry in fake_mouse.reports] == [
+        bytes((0, 127, 129, 0)),
+        bytes((0, 73, 253, 0)),
+        bytes((0, 0, 0, 129)),
+        bytes((0, 0, 0, 253)),
+        bytes((4, 0, 0, 0))
+    ]
+    assert all(entry[1] == hid_driver.HID_REPORT_TIMEOUT_MS for entry in fake_mouse.reports)
+
+    old_backend = hid_driver.AUTO_BACKEND
+    old_error = hid_driver.AUTO_BACKEND_ERROR
+    old_factory = hid_driver._create_backend
+    try:
+        hid_driver.AUTO_BACKEND = None
+        hid_driver.AUTO_BACKEND_ERROR = None
+        hid_driver._create_backend = lambda: (_ for _ in ()).throw(RuntimeError("missing usb.device"))
+        ctx = Context()
+        assert keyboard_module.print_text(ctx, "hello") is None
+        assert any("HID unavailable" in entry for entry in ctx.logs)
+        assert "_keyboard_last" not in ctx.vars
+    finally:
+        hid_driver.AUTO_BACKEND = old_backend
+        hid_driver.AUTO_BACKEND_ERROR = old_error
+        hid_driver._create_backend = old_factory
+
+
 class FakeButtons:
     def __init__(self):
         self.clicked = ["left", "down", "left", "down", "down", "right", "down", "left", "right"]
@@ -252,6 +375,7 @@ class JsonHandler(BaseHTTPRequestHandler):
 
 
 def run():
+    test_hid_driver_helpers()
     assert select_module_entries(["demo.mpy", "demo.py", "_private.py", "notes.txt"]) == [
         ("demo.py", "demo")
     ]

@@ -1,4 +1,4 @@
-from hid import BUTTON_ALIASES, get_backend, normalize_button
+from hid import get_backend, normalize_button, perform
 from core.utils.layout import resolve_position
 
 EDGE_DISTANCE = 4000
@@ -41,8 +41,8 @@ def move(ctx, x=0, y=0, position=None):
         return None
 
     backend = get_backend(ctx)
-    if backend is not None:
-        backend.mouse_move(x, y)
+    if backend is None or not perform(ctx, backend, "mouse_move", x, y):
+        return None
 
     ctx.vars["_mouse_last"] = {"action": "move", "x": x, "y": y, "position": position}
     ctx.log("Mouse move: x=%s y=%s" % (x, y))
@@ -52,8 +52,8 @@ def move(ctx, x=0, y=0, position=None):
 def click(ctx, type="left"):
     button = normalize_button(type)
     backend = get_backend(ctx)
-    if backend is not None:
-        backend.mouse_click(button)
+    if backend is None or not perform(ctx, backend, "mouse_click", button):
+        return None
 
     ctx.vars["_mouse_last"] = {"action": "click", "button": button}
     ctx.log("Mouse click: %s" % button)
@@ -66,8 +66,8 @@ def hold(ctx, *positional, type="left"):
 
     button = normalize_button(type)
     backend = get_backend(ctx)
-    if backend is not None:
-        backend.mouse_hold(button)
+    if backend is None or not perform(ctx, backend, "mouse_hold", button):
+        return None
 
     ctx.vars["_mouse_last"] = {"action": "hold", "button": button}
     ctx.log("Mouse hold: %s" % button)
@@ -83,8 +83,8 @@ def release(ctx, *positional, type="left"):
 
     button = normalize_button(type)
     backend = get_backend(ctx)
-    if backend is not None:
-        backend.mouse_release(button)
+    if backend is None or not perform(ctx, backend, "mouse_release", button):
+        return None
 
     ctx.vars["_mouse_last"] = {"action": "release", "button": button}
     ctx.log("Mouse release: %s" % button)
@@ -93,8 +93,8 @@ def release(ctx, *positional, type="left"):
 
 def release_all(ctx):
     backend = get_backend(ctx)
-    if backend is not None:
-        backend.mouse_release_all()
+    if backend is None or not perform(ctx, backend, "mouse_release_all"):
+        return None
 
     ctx.vars["_mouse_last"] = {"action": "release_all"}
     ctx.log("Mouse release all")
@@ -108,8 +108,8 @@ def scroll(ctx, amount=0):
         amount = 0
 
     backend = get_backend(ctx)
-    if backend is not None:
-        backend.mouse_scroll(amount)
+    if backend is None or not perform(ctx, backend, "mouse_scroll", amount):
+        return None
 
     ctx.vars["_mouse_last"] = {"action": "scroll", "amount": amount}
     ctx.log("Mouse scroll: %s" % amount)

@@ -50,6 +50,24 @@ fetch post url="http://example.com/score" value=score
 
 ## USB HID warning, because reality exists
 
-Keyboard and mouse modules can control the connected computer when the board/firmware exposes HID support. Test with an empty text editor. Do not begin with “delete all my files.fl”.
+Keyboard and mouse use MicroPython's runtime USB device support. On an RP2 board, use MicroPython firmware that provides `machine.USBDevice` (v1.24 or newer). Copy the full contents of `sdcard/` to the card root; this includes the required MicroPython USB libraries under `/drivers/usb/`, so the Pico does not need internet access or a separate package install.
+
+FlanOS keeps the built-in USB serial interface enabled while adding keyboard and mouse interfaces; the USB connection may briefly re-enumerate the first time a HID command runs. Text typing uses a US keyboard layout and supports ASCII characters. If firmware support is missing, or the bundled files are absent, FlanOS logs the cause and links to [FlanOS HID setup](https://flanos.forageek.com).
+
+For an older SD card, update its `/drivers/` directory from the current `sdcard/drivers/`. As a manual recovery option, a host with `mpremote` can install the keyboard package and its USB dependencies to the Pico:
+
+```powershell
+mpremote connect COM3 mip install usb-device-keyboard
+```
+
+For example, tap **Win+R**, type a URL, and press Enter:
+
+```fl
+keyboard press key=SUPER key=R delay=80
+keyboard print "https://example.com/"
+keyboard press key=ENTER
+```
+
+Test with an empty text editor. Do not begin with “delete all my files.fl”.
 
 Private helper files such as `_wifi_runtime.py` support public modules and are not called from FlanLang.

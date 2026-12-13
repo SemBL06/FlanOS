@@ -1,4 +1,4 @@
-from hid import get_backend, normalize_keys, sleep_ms
+from hid import get_backend, normalize_keys, perform
 
 
 def format_keys(keys):
@@ -17,8 +17,8 @@ def hold(ctx, *positional, key=None):
         return None
 
     backend = get_backend(ctx)
-    if backend is not None:
-        backend.keyboard_hold(keys)
+    if backend is None or not perform(ctx, backend, "keyboard_hold", keys):
+        return None
 
     ctx.vars["_keyboard_last"] = {"action": "hold", "keys": keys}
     ctx.log("Keyboard hold: %s" % format_keys(keys))
@@ -40,8 +40,8 @@ def release(ctx, *positional, key=None):
         return None
 
     backend = get_backend(ctx)
-    if backend is not None:
-        backend.keyboard_release(keys)
+    if backend is None or not perform(ctx, backend, "keyboard_release", keys):
+        return None
 
     ctx.vars["_keyboard_last"] = {"action": "release", "keys": keys}
     ctx.log("Keyboard release: %s" % format_keys(keys))
@@ -50,8 +50,8 @@ def release(ctx, *positional, key=None):
 
 def release_all(ctx):
     backend = get_backend(ctx)
-    if backend is not None:
-        backend.keyboard_release_all()
+    if backend is None or not perform(ctx, backend, "keyboard_release_all"):
+        return None
 
     ctx.vars["_keyboard_last"] = {"action": "release_all"}
     ctx.log("Keyboard release all")
@@ -60,8 +60,8 @@ def release_all(ctx):
 
 def print_text(ctx, text=""):
     backend = get_backend(ctx)
-    if backend is not None:
-        backend.keyboard_type(str(text))
+    if backend is None or not perform(ctx, backend, "keyboard_type", str(text)):
+        return None
 
     ctx.vars["_keyboard_last"] = {"action": "print", "text": str(text)}
     ctx.log('Keyboard print: "%s"' % text)
@@ -84,10 +84,8 @@ def press(ctx, *positional, key=None, delay=40):
         delay = 40
 
     backend = get_backend(ctx)
-    if backend is not None:
-        backend.keyboard_press(keys, delay)
-    else:
-        sleep_ms(delay)
+    if backend is None or not perform(ctx, backend, "keyboard_press", keys, delay):
+        return None
 
     ctx.vars["_keyboard_last"] = {"action": "press", "keys": keys, "delay": delay}
     ctx.log("Keyboard press: %s" % format_keys(keys))
