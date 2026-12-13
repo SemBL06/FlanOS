@@ -59,11 +59,17 @@ LAZY_CUSTOM_MODULES = (
     "clock",
     "csv",
     "fetch",
+    "wifi",
+    "comm_bluetooth",
     "keyboard",
     "mouse",
     "rfid",
     "website"
 )
+
+LAZY_CUSTOM_MODULE_NAMES = {
+    "comm_bluetooth": "bluetooth"
+}
 
 
 def file_exists(path):
@@ -906,11 +912,6 @@ def load_lazy_module(executor, ctx, name):
         ctx.log("Failed to load lazy module %s: %s" % (name, e), "ERROR")
         return False
 
-    get_module = namespace.get("get_module")
-    if not callable(get_module):
-        ctx.log("Custom module %s is missing get_module()" % name, "ERROR")
-        return False
-
     manifest = normalize_manifest(name, get_manifest_from_namespace(namespace), "custom", path)
     module_name = manifest.get("name", name)
 
@@ -926,19 +927,31 @@ def load_lazy_module(executor, ctx, name):
         ctx.log("Skipping module %s due to missing dependencies" % module_name, "WARN")
         return False
 
-    try:
-        module_dict = get_module()
-    except Exception as e:
-        ctx.log("Custom module %s get_module failed: %s" % (module_name, e), "ERROR")
-        return False
+    if is_provider_only_manifest(manifest):
+        if not register_namespace_providers(ctx, namespace, module_name):
+            ctx.log("Skipped custom provider %s" % module_name, "WARN")
+            return False
+        get_context_manifest_store(ctx)[module_name] = manifest
+        get_context_source_store(ctx)[module_name] = path
+    else:
+        get_module = namespace.get("get_module")
+        if not callable(get_module):
+            ctx.log("Custom module %s is missing get_module()" % name, "ERROR")
+            return False
 
-    if not validate_module_dict(ctx, module_name, module_dict):
-        return False
+        try:
+            module_dict = get_module()
+        except Exception as e:
+            ctx.log("Custom module %s get_module failed: %s" % (module_name, e), "ERROR")
+            return False
 
-    if not register_module(executor, ctx, module_name, module_dict, manifest, path, allow_override=False):
-        return False
+        if not validate_module_dict(ctx, module_name, module_dict):
+            return False
 
-    register_namespace_providers(ctx, namespace, module_name)
+        if not register_module(executor, ctx, module_name, module_dict, manifest, path, allow_override=False):
+            return False
+
+        register_namespace_providers(ctx, namespace, module_name)
     try:
         del store[name]
     except:
@@ -981,14 +994,15 @@ def load_custom_collection(executor, ctx, config=None, section="modules", defaul
         path = module_dir + "/" + name if not module_dir.endswith("/") else module_dir + name
 
         if section == "modules" and module_name in LAZY_CUSTOM_MODULES:
+            lazy_name = LAZY_CUSTOM_MODULE_NAMES.get(module_name, module_name)
             if register_lazy_module(
                 ctx,
-                module_name,
+                lazy_name,
                 path,
                 allow_override=bool(settings.get("allow_override", False))
             ):
-                loaded.append(module_name)
-                ctx.log("Registered lazy module %s" % module_name)
+                loaded.append(lazy_name)
+                ctx.log("Registered lazy module %s" % lazy_name)
             continue
 
         ctx.log("Loading custom module file %s" % path)

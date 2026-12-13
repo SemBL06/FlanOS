@@ -956,6 +956,8 @@ def run():
         assert "wifi" not in loader_executor.modules
         assert "bluetooth" not in loader_executor.modules
         assert "csv" not in loader_executor.modules
+        assert "wifi" not in loader_ctx.vars["_capability_providers"].get("comm", {})
+        assert "bluetooth" not in loader_ctx.vars["_capability_providers"].get("comm", {})
         assert loader_executor.ensure_module_loaded("csv") is True
         assert "csv" in loader_executor.modules
         assert loader_executor.evaluate_expression("demo ping") == "pong"
@@ -967,9 +969,15 @@ def run():
         assert "ultrasonic" in loader_ctx.vars["_capability_providers"]["input"]
         assert "dht11" in loader_ctx.vars["_capability_providers"]["input"]
         assert "pn532" in loader_ctx.vars["_capability_providers"]["input"]
-        assert "wifi" in loader_ctx.vars["_capability_providers"]["comm"]
-        assert "bluetooth" in loader_ctx.vars["_capability_providers"]["comm"]
         assert loader_executor.evaluate_expression("comm wifi scan") == []
+        assert "wifi" in loader_executor.modules
+        assert "wifi" in loader_ctx.vars["_capability_providers"]["comm"]
+        assert "bluetooth" not in loader_executor.modules
+        assert loader_executor.evaluate_expression("comm bluetooth scan") == []
+        assert "bluetooth" in loader_executor.modules
+        assert "bluetooth" in loader_ctx.vars["_capability_providers"]["comm"]
+        assert loader_executor.evaluate_expression("comm missing scan") == []
+        assert any("Unknown comm provider missing" in log for log in loader_ctx.logs)
         assert loader_executor.evaluate_expression("clock get day") is not None
         assert loader_executor.evaluate_expression("fetch status") is None
         assert loader_executor.evaluate_expression("display clear") is True

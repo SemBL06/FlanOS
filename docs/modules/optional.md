@@ -27,7 +27,9 @@ The example `sdcard/modules/` folder is the toy cupboard. Copy only what your pr
 
 ## Communication providers
 
-Wi-Fi and Bluetooth register under the stable `comm` API:
+Wi-Fi and Bluetooth register under the stable `comm` API. Their modules load on
+the first matching `comm` request, so unused radio providers do not initialize
+during startup:
 
 ```fl
 set providers to (comm list)
