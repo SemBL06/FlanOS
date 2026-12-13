@@ -25,12 +25,25 @@ def _sleep_ms(ms):
 
 def ensure_wifi(ctx, label="network"):
     if network is None:
+        ctx.log("WiFi support unavailable for %s" % label, "ERROR")
+        return False
+
+    config = ensure_main_config(ctx)
+    wifi = config.get("wifi", {})
+    if not isinstance(wifi, dict):
+        ctx.log("WiFi configuration is invalid", "ERROR")
+        return False
+
+    ssid = wifi.get("SSID")
+    password = wifi.get("Password", "")
+    if not ssid:
+        ctx.log("WiFi SSID is not configured; cannot start %s" % label, "WARN")
         return False
 
     try:
         wlan = network.WLAN(network.STA_IF)
-        wlan.active(True)
-    except:
+    except Exception as e:
+        ctx.log("WiFi interface unavailable for %s: %s" % (label, e), "ERROR")
         return False
 
     try:
@@ -39,14 +52,10 @@ def ensure_wifi(ctx, label="network"):
     except:
         pass
 
-    config = ensure_main_config()
-    wifi = config.get("wifi", {})
-    if not isinstance(wifi, dict):
-        return False
-
-    ssid = wifi.get("SSID")
-    password = wifi.get("Password", "")
-    if not ssid:
+    try:
+        wlan.active(True)
+    except Exception as e:
+        ctx.log("WiFi activation failed for %s: %s" % (label, e), "ERROR")
         return False
 
     try:
