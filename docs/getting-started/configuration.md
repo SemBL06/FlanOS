@@ -52,6 +52,24 @@ controls:
 
 Change the driver and options to match your display. A missing display disables the menu but does not stop the OS.
 
+### SSD1306 I²C OLED
+
+For a common 128×64 SSD1306 OLED wired to Pico W GP4 (SDA) and GP5 (SCL), use this `display` section instead:
+
+```yml
+display:
+  main:
+    driver: "oled"
+    sda: 4
+    scl: 5
+    address: "0x3C"
+    width: 128
+    height: 64
+    freq: 100000
+```
+
+The address is often `0x3C`, but some OLED boards use `0x3D`; use the address printed in the module documentation or set it to `"auto"` to scan the I²C bus. Copy the `sdcard/` contents to the card so FlanOS can load the optional `oled` driver.
+
 ## Wi-Fi
 
 ```yml

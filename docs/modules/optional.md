@@ -60,14 +60,26 @@ For an older SD card, update its `/drivers/` directory from the current `sdcard/
 mpremote connect COM3 mip install usb-device-keyboard
 ```
 
-For example, tap **Win+R**, type a URL, and press Enter:
+### Keyboard: open the Rickroll
+
+This sends real keystrokes to the connected computer. Run it only when you want to open the video on that computer; it needs an internet connection and a default browser.
 
 ```fl
 keyboard press key=SUPER key=R delay=80
-keyboard print "https://example.com/"
+system sleep 500
+keyboard print "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
 keyboard press key=ENTER
 ```
 
-Test with an empty text editor. Do not begin with “delete all my files.fl”.
+### Mouse: move and scroll
+
+These commands move the host cursor 20 pixels to the right, then scroll down:
+
+```fl
+mouse move x=20 y=0
+mouse scroll amount=-2
+```
+
+Test keyboard typing in an empty text editor first. HID commands control the connected computer, so check each script before running it.
 
 Private helper files such as `_wifi_runtime.py` support public modules and are not called from FlanLang.
