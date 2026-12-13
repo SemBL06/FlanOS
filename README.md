@@ -4,7 +4,7 @@ A tiny operating system and friendly language for MicroPython gadgets. It is bui
 
 FlanOS runs `.fl` programs, discovers hardware drivers, and loads optional modules from internal storage or an SD card. The SD card is optional; fun is not.
 
-> The project is under construction. Please do not use it to steer aircraft or operate a nuclear reactor. 
+> The project is under construction. Please do not use it to steer aircraft or operate a nuclear reactor.
 
 ## Start building
 
@@ -18,9 +18,8 @@ The documentation website is generated with [Flast](https://github.com/SemBL06/F
 ## Working on
 
 - Streamlining module language
+- Adding Github Actions to satisfy my laziness
 
 ## License
 
 Free for personal, educational, research, and non-commercial use. See [LICENSE](LICENSE) for the complete terms.
-
-

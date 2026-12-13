@@ -1,0 +1,80 @@
+name: Build MicroPython image
+
+on:
+  push:
+    branches:
+      - "**"
+    paths:
+      - "upload/**"
+      - "sdcard/**"
+    tags:
+      - "*.*.*"
+  pull_request:
+    paths:
+      - "upload/**"
+      - "sdcard/**"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Install build dependencies
+        run: python -m pip install .
+
+      - name: Compile image
+        run: python tools/build_mpy.py
+
+      - name: Package image
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZIP_DEFLATED, ZipFile
+
+          image = Path("dist/flanos-mpy-default")
+          archive = Path("flanos-mpy-default.zip")
+          with ZipFile(archive, "w", compression=ZIP_DEFLATED) as output:
+              for path in sorted(image.rglob("*")):
+                  if path.is_file():
+                      output.write(path, path.relative_to(image))
+          PY
+
+      - name: Upload compiled image
+        uses: actions/upload-artifact@v4
+        with:
+          name: flanos-mpy-default
+          path: flanos-mpy-default.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  draft-release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Download compiled image
+        uses: actions/download-artifact@v4
+        with:
+          name: flanos-mpy-default
+
+      - name: Create or update draft release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: flanos-mpy-default.zip
