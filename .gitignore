@@ -1,6 +1,9 @@
 # Python-generated files
 __pycache__/
 *.py[cod]
+.venv
+uv.lock
+pyproject.toml
 
 # Generated MicroPython build artifacts
 build/

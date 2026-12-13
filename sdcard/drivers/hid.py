@@ -7,6 +7,7 @@ KEY_ALIASES = {
     "CTRL": "CONTROL",
     "RETURN": "ENTER",
     "ESC": "ESCAPE",
+    "DEL": "DELETE",
     "UP": "UP_ARROW",
     "DOWN": "DOWN_ARROW",
     "LEFT": "LEFT_ARROW",
@@ -80,8 +81,51 @@ def resolve_keycodes(keys, key_code):
     return result
 
 
-def ascii_key_sequence(text, key_code):
-    """Yield the USB key report for each US-layout ASCII character."""
+def normalize_keyboard_layout(layout):
+    """Return a supported host keyboard layout name."""
+    name = str(layout or "us").strip().lower().replace("_", "-")
+    aliases = {"qwerty": "us", "belgian": "be", "belgian-azerty": "be", "azerty": "be"}
+    name = aliases.get(name, name)
+    if name not in ("us", "be"):
+        raise ValueError("Unsupported keyboard layout %r (choose 'us' or 'be')" % layout)
+    return name
+
+
+def ascii_key_sequence(text, key_code, layout="us"):
+    """Yield USB key reports for printable ASCII in the selected host layout."""
+    layout = normalize_keyboard_layout(layout)
+    if layout == "be":
+        # Belgian AZERTY positions. HID reports physical key positions; Windows
+        # turns these into characters according to its active Belgian layout.
+        letter_positions = "QWERTYUIOPASDFGHJKLZXCVBN"
+        letter_values = "AZERTYUIOPQSDFGHJKLWXCVBN"
+        letters = dict((value, position) for value, position in zip(letter_values, letter_positions))
+        be_symbols = {
+            "&": ("N1", False), "1": ("N1", True), "2": ("N2", True),
+            "3": ("N3", True), "4": ("N4", True), "5": ("N5", True),
+            "6": ("N6", True), "7": ("N7", True), "8": ("N8", True),
+            "9": ("N9", True), "0": ("N0", True),
+            "-": ("EQUAL", False), "_": ("EQUAL", True),
+            "=": ("SLASH", False), ":": ("DOT", False),
+            "/": ("DOT", True), ".": ("COMMA", True),
+            "?": ("M", True), "m": ("SEMICOLON", False),
+            "M": ("SEMICOLON", True), ";": ("COMMA", False),
+        }
+        for char in text:
+            upper = char.upper()
+            if upper in letters and len(char) == 1:
+                code = getattr(key_code, letters[upper])
+                yield [code] if char.islower() else [key_code.LEFT_SHIFT, code]
+            elif char in be_symbols:
+                name, shifted = be_symbols[char]
+                code = getattr(key_code, name)
+                yield [key_code.LEFT_SHIFT, code] if shifted else [code]
+            elif char in " \t\r\n":
+                yield [key_code.TAB if char == "\t" else key_code.ENTER if char in "\r\n" else key_code.SPACE]
+            else:
+                raise ValueError("Text character is not supported by the Belgian keyboard layout: %r" % char)
+        return
+
     digits = "1234567890"
     for char in text:
         if "a" <= char <= "z":
@@ -157,10 +201,11 @@ def make_mouse_interface(hid_interface):
 
 
 class MicroPythonHIDBackend:
-    def __init__(self, usb_device, keyboard_interface, key_code, mouse_interface):
+    def __init__(self, usb_device, keyboard_interface, key_code, mouse_interface, layout="us"):
         self.keyboard = keyboard_interface()
         self.mouse = mouse_interface()
         self.key_code = key_code
+        self.layout = normalize_keyboard_layout(layout)
         usb_device.init(self.keyboard, self.mouse, builtin_driver=True)
         self._wait_for_interfaces()
         self.held_keys = []
@@ -193,7 +238,7 @@ class MicroPythonHIDBackend:
         self._send_keys(())
 
     def keyboard_type(self, text):
-        for codes in ascii_key_sequence(str(text), self.key_code):
+        for codes in ascii_key_sequence(str(text), self.key_code, self.layout):
             self._send_keys(codes)
             self._send_keys(())
 
@@ -226,7 +271,7 @@ class MicroPythonHIDBackend:
         self.mouse.scroll_by(int(amount))
 
 
-def _create_backend():
+def _create_backend(layout="us"):
     try:
         import machine
     except Exception:
@@ -247,7 +292,20 @@ def _create_backend():
             "sdcard/drivers/ folder or see %s" % (error, HID_DOCS_URL)
         )
     MouseInterface = make_mouse_interface(HIDInterface)
-    return MicroPythonHIDBackend(usb.device.get(), KeyboardInterface, KeyCode, MouseInterface)
+    return MicroPythonHIDBackend(usb.device.get(), KeyboardInterface, KeyCode, MouseInterface, layout)
+
+
+def _configured_layout(ctx):
+    executor = getattr(ctx, "executor", None)
+    modules = getattr(executor, "modules", {}) if executor is not None else {}
+    config = modules.get("config") if isinstance(modules, dict) else None
+    getter = config.get("get") if isinstance(config, dict) else None
+    if callable(getter):
+        try:
+            return getter(ctx, "keyboard.layout") or "us"
+        except Exception:
+            pass
+    return "us"
 
 
 def get_backend(ctx):
@@ -257,7 +315,8 @@ def get_backend(ctx):
         return backend
     if AUTO_BACKEND is None:
         try:
-            AUTO_BACKEND = _create_backend()
+            layout = normalize_keyboard_layout(_configured_layout(ctx))
+            AUTO_BACKEND = _create_backend(layout)
             AUTO_BACKEND_ERROR = None
         except Exception as error:
             AUTO_BACKEND_ERROR = str(error)

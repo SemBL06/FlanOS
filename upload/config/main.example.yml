@@ -17,6 +17,8 @@ display:
     rows: 4
     cols: 20
     freq: 400000
+keyboard:
+  layout: "us" # Host layout: "us" (US QWERTY) or "be" (Belgian AZERTY)
 controls:
   driver: "buttons"
   left: 0
