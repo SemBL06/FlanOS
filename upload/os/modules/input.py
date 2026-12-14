@@ -1,3 +1,5 @@
+"""FlanLang input module actions."""
+
 from core.storage.config import ensure_main_config
 
 
@@ -25,6 +27,7 @@ def get_device_config(ctx, kind, name):
 
 
 def get(ctx, *positional, name=None, **kwargs):
+    """Runs the get action and returns its result."""
     if name is None and positional:
         name = positional[0]
 

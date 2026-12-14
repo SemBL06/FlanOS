@@ -33,4 +33,4 @@ set reply to (demo ping "hello")
 log info reply
 ```
 
-Dependencies, board compatibility, and the public name come from its manifest. To create your own, visit [Writing custom modules](../extensions/modules.html). For available commands, use the [module cheat sheets](../modules/core.html).
+Dependencies, board compatibility, and the public name come from its manifest. To create your own, visit [Writing custom modules](../extensions/modules.html). For available commands, use the [module cheat sheets](../modules/core.html) or the [generated action reference](../language/reference.html).

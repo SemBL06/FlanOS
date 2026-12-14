@@ -1,3 +1,5 @@
+"""FlanLang comm module actions."""
+
 def get_capability_provider(ctx, kind, name):
     store = ctx.vars.get("_capability_providers", {})
     if not isinstance(store, dict):
@@ -23,6 +25,7 @@ def load_capability_provider(ctx, kind, name):
     return get_capability_provider(ctx, kind, name)
 
 def scan(ctx, *positional, provider=None, type=None, **kwargs):
+    """Runs the scan action and returns its result."""
     if provider is None:
         provider = type
     if provider is None and positional:
@@ -45,6 +48,7 @@ def scan(ctx, *positional, provider=None, type=None, **kwargs):
 
 
 def get(ctx, *positional, provider=None, value=None, **kwargs):
+    """Runs the get action and returns its result."""
     if provider is None and positional:
         provider = positional[0]
     if value is None and len(positional) > 1:

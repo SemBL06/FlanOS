@@ -1,3 +1,5 @@
+"""FlanLang system module actions."""
+
 import time
 try:
     import gc
@@ -31,6 +33,7 @@ def sleep_ms(ms):
 
 
 def system_sleep(ctx, *positional, ms=None):
+    """Runs the sleep action and returns its result."""
     ms = pick_arg(positional, 0, ms, 0)
     try:
         ms = int(ms)
@@ -42,6 +45,7 @@ def system_sleep(ctx, *positional, ms=None):
 
 
 def system_gc(ctx):
+    """Runs the gc action and returns its result."""
     if gc is None or not hasattr(gc, "collect"):
         return {"available": False}
     try:
@@ -63,6 +67,7 @@ def system_gc(ctx):
 
 
 def system_memory(ctx):
+    """Runs the memory action and returns its result."""
     if gc is None:
         return {"available": False}
     data = {"available": hasattr(gc, "collect")}
@@ -113,6 +118,7 @@ def collect_scripts(path, results, prefix=""):
 
 
 def scripts(ctx, *positional, path=None):
+    """Runs the scripts action and returns its result."""
     path = pick_arg(positional, 0, path)
     roots = []
     if path is not None:
@@ -138,6 +144,7 @@ def scripts(ctx, *positional, path=None):
 
 
 def cursor(ctx, *positional):
+    """Runs the cursor action and returns its result."""
     state = ctx.vars.get("_cursor", {})
     field = str(positional[0]).lower() if positional else "position"
     if field == "position":
@@ -160,6 +167,7 @@ def resolve_script_target(ctx, target):
 
 
 def run(ctx, *positional, script=None):
+    """Runs the run action and returns its result."""
     target = script if script is not None else (positional[0] if positional else None)
     if target != "selected":
         target = ctx.executor.resolve(target)

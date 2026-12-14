@@ -1,3 +1,5 @@
+"""FlanLang keyboard module actions."""
+
 from hid import get_backend, normalize_keys, perform
 
 
@@ -6,6 +8,7 @@ def format_keys(keys):
 
 
 def hold(ctx, *positional, key=None):
+    """Hold one or more named keys. Keys may be positional or supplied with `key`; names are case-insensitive. Aliases include CTRL/CONTROL, ESC/ESCAPE, DEL/DELETE, RETURN/ENTER, GUI/WIN/SUPER/WINDOWS, and arrow shorthand. Returns the normalized key names, or no value if the HID backend fails."""
     keys = []
 
     if positional:
@@ -26,6 +29,7 @@ def hold(ctx, *positional, key=None):
 
 
 def release(ctx, *positional, key=None):
+    """Release one or more named keys. Use `all` to release every held key. Keys accept the same aliases as `press`; returns normalized key names, or no value if the HID backend fails."""
     if positional and len(positional) == 1 and str(positional[0]).lower() == "all" and key is None:
         return release_all(ctx)
 
@@ -59,6 +63,7 @@ def release_all(ctx):
 
 
 def print_text(ctx, text=""):
+    """Runs the print action and returns its result."""
     backend = get_backend(ctx)
     if backend is None or not perform(ctx, backend, "keyboard_type", str(text)):
         return None
@@ -68,6 +73,7 @@ def print_text(ctx, text=""):
     return text
 
 def press(ctx, *positional, key=None, delay=40):
+    """Press one or more named keys. Keys may be positional or supplied with `key`; names are case-insensitive. Aliases include CTRL/CONTROL, ESC/ESCAPE, DEL/DELETE, RETURN/ENTER, GUI/WIN/SUPER/WINDOWS, and arrow shorthand. `delay` is the press duration in milliseconds (default 40). Returns normalized key names, or no value if the HID backend fails."""
     keys = []
 
     if positional:

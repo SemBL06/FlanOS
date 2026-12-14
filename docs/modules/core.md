@@ -69,3 +69,5 @@ set items to (list remove items=items value="bean")
 ```
 
 Most actions return a new or updated value. Store the result when you want to keep it.
+
+See the [generated FlanLang module reference](../language/reference.html) for per-action arguments, return values, and supported options.

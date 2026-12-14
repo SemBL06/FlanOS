@@ -77,4 +77,4 @@ end
 log info "Launch! (legally this is only an LED)"
 ```
 
-Next, use the [syntax reference](syntax.html) when the language surprises you, and the [module cheat sheets](../modules/core.html) when you want the board to do more.
+Next, use the [syntax reference](syntax.html) when the language surprises you, the [module cheat sheets](../modules/core.html) for an overview, and the [generated module reference](reference.html) for individual action details.

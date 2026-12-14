@@ -1,3 +1,5 @@
+"""FlanLang mouse module actions."""
+
 from hid import get_backend, normalize_button, perform
 from core.utils.layout import resolve_position
 
@@ -26,6 +28,8 @@ def resolve_move_target(position):
 
 
 def move(ctx, x=0, y=0, position=None):
+    """Move by integer x/y deltas, or use a named position such as center, top_left, or bottom_right. Returns the resulting x/y delta dictionary; invalid positions or unavailable HID return no value."""
+    """Runs the move action and returns its result. Use x/y deltas or a named `position` such as center or top_left."""
     if position is not None:
         target = resolve_move_target(position)
         if target is None:
@@ -50,6 +54,8 @@ def move(ctx, x=0, y=0, position=None):
 
 
 def click(ctx, type="left"):
+    """Click the left, right, or middle mouse button (`type`, default left). Returns the normalized button name, or no value if HID is unavailable."""
+    """Runs the click action and returns its result. The `type` option selects left, right, or middle button."""
     button = normalize_button(type)
     backend = get_backend(ctx)
     if backend is None or not perform(ctx, backend, "mouse_click", button):
@@ -61,6 +67,8 @@ def click(ctx, type="left"):
 
 
 def hold(ctx, *positional, type="left"):
+    """Hold the left, right, or middle mouse button. The button may be positional or passed as `type`; returns the normalized button name or no value on failure."""
+    """Runs the hold action and returns its result. Keys may be passed positionally or with `key`; use `all` to release every key. The `type` option selects left, right, or middle button."""
     if positional:
         type = positional[0]
 
@@ -75,6 +83,8 @@ def hold(ctx, *positional, type="left"):
 
 
 def release(ctx, *positional, type="left"):
+    """Release the left, right, or middle mouse button. Use `all` to release every held button; returns the normalized button name or no value on failure."""
+    """Runs the release action and returns its result. Keys may be passed positionally or with `key`; use `all` to release every key. The `type` option selects left, right, or middle button."""
     if positional and len(positional) == 1 and str(positional[0]).lower() == "all" and type == "left":
         return release_all(ctx)
 
@@ -102,6 +112,7 @@ def release_all(ctx):
 
 
 def scroll(ctx, amount=0):
+    """Runs the scroll action and returns its result."""
     try:
         amount = int(amount)
     except:

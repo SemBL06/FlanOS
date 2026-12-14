@@ -1,3 +1,5 @@
+"""FlanLang csv module actions."""
+
 from _csv_storage import append_csv, read_csv
 from core.utils.args import pick_arg
 
@@ -12,6 +14,7 @@ def get_csv_path(ctx, file=None):
 
 
 def append(ctx, *positional, file=None, value=None):
+    """Runs the append action and returns its result."""
     file = pick_arg(positional, 0, file)
     value = pick_arg(positional, 1, value)
     resolved = ctx.executor.resolve(value)
@@ -23,6 +26,7 @@ def append(ctx, *positional, file=None, value=None):
 
 
 def get(ctx, *positional, row=None, name=None, header=None, file=None):
+    """Runs the get action and returns its result."""
     if positional:
         first = positional[0]
         if file is None and isinstance(first, str) and (first.endswith(".csv") or "/" in first):

@@ -46,7 +46,14 @@ from core.loaders.module_loader import (
     count_module_files,
     select_module_entries
 )
-from build_mpy import ARTIFACT_NAME, is_skipped, python_sources
+from build_mpy import (
+    ARTIFACT_NAME,
+    copy_source_tree,
+    is_skipped,
+    python_sources,
+    strip_python_comments_and_docstrings,
+    strip_python_file,
+)
 
 CSV_MODULE = read_custom_namespace("../sdcard/modules/csv.py").get("get_module")()
 
@@ -392,6 +399,24 @@ def run():
         assert is_skipped(Path("__pycache__") / "module.py")
         assert is_skipped(Path("config") / "main.yml")
         assert not is_skipped(Path("scripts") / "main.fl")
+        source_with_docs = '"""Keep this out."""\n# remove me\nvalue = "# keep me"\n'
+        stripped = strip_python_comments_and_docstrings(source_with_docs)
+        assert "Keep this out" not in stripped
+        assert "remove me" not in stripped
+        assert 'value = "# keep me"' in stripped
+        compile(stripped, "staged.py", "exec")
+
+        source_root = module_dir / "source"
+        target_root = module_dir / "staged"
+        source_root.mkdir()
+        original_python = '"""Documentation."""\n# source comment\nvalue = 1\n'
+        (source_root / "sample.py").write_text(original_python, encoding="utf-8")
+        (source_root / "readme.txt").write_text("# preserve", encoding="utf-8")
+        copy_source_tree(source_root, target_root)
+        strip_python_file(target_root / "sample.py")
+        assert (source_root / "sample.py").read_text(encoding="utf-8") == original_python
+        assert "Documentation" not in (target_root / "sample.py").read_text(encoding="utf-8")
+        assert (target_root / "readme.txt").read_text(encoding="utf-8") == "# preserve"
 
         upload_tree = module_dir / "upload"
         (upload_tree / "os").mkdir(parents=True)

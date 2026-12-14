@@ -1,3 +1,5 @@
+"""FlanLang display module actions."""
+
 import time
 from core.utils.args import pick_arg
 from core.utils.layout import resolve_position
@@ -26,6 +28,7 @@ def get_display_provider(ctx):
 
 
 def display_available(ctx):
+    """Runs the available action and returns its result."""
     provider = get_display_provider(ctx)
     if not isinstance(provider, dict):
         return False
@@ -79,6 +82,7 @@ def call_display_provider(ctx, action, payload):
 
 
 def display_effect(ctx, *positional, type=None, duration=None, seconds=None):
+    """Choose a text effect: type, blink, show, scroll, or none. `duration` is milliseconds; `seconds` is an alternative duration. Returns the selected effect and duration."""
     effect_type = pick_arg(positional, 0, type, "none")
     duration = pick_arg(positional, 1, duration)
     seconds = pick_arg(positional, 2, seconds)
@@ -165,6 +169,7 @@ def normalize_display_lines(value):
 
 
 def display_print(ctx, *positional, text=None, x=None, y=None, position=None):
+    """Runs the print action and returns its result."""
     text = pick_arg(positional, 0, text, "")
     x = pick_arg(positional, 1, x, 0)
     y = pick_arg(positional, 2, y, 0)
@@ -183,12 +188,14 @@ def display_print(ctx, *positional, text=None, x=None, y=None, position=None):
 
 
 def display_clear(ctx):
+    """Runs the clear action and returns its result."""
     emit_display(ctx, "clear", {"cleared": True})
     provided = call_display_provider(ctx, "clear", {"cleared": True})
     return provided if provided is not None else True
 
 
 def display_invert(ctx):
+    """Runs the invert action and returns its result."""
     state = not bool(ctx.vars.get("_display_inverted", False))
     ctx.vars["_display_inverted"] = state
     emit_display(ctx, "invert", {"inverted": state})
@@ -197,6 +204,7 @@ def display_invert(ctx):
 
 
 def display_shapes(ctx, *positional, shape=None, text=None, x=None, y=None, position=None):
+    """Draw a BOX shape with optional text and coordinates. `position` accepts corner and center names such as top_left or center. Returns the shape payload sent to the active display."""
     shape = pick_arg(positional, 0, shape, "BOX")
     text = pick_arg(positional, 1, text, "")
     size = get_display_size(ctx)
@@ -208,6 +216,7 @@ def display_shapes(ctx, *positional, shape=None, text=None, x=None, y=None, posi
 
 
 def display_image(ctx, *positional, image=None, x=None, y=None, position=None):
+    """Runs the image action and returns its result."""
     image = pick_arg(positional, 0, image)
     size = get_display_size(ctx)
     coords = resolve_position(x=x, y=y, position=position, width=size["width"], height=size["height"])

@@ -1,3 +1,5 @@
+"""FlanLang clock module actions."""
+
 try:
     import machine
 except:
@@ -122,6 +124,7 @@ def format_value(field, value):
 
 
 def get(ctx, *positional, field=None, text=False):
+    """Runs the get action and returns its result."""
     if field is None and positional:
         field = positional[0]
     if len(positional) > 1 and str(positional[1]).lower() == "text":

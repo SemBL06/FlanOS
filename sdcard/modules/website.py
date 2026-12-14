@@ -1,3 +1,5 @@
+"""FlanLang website module actions."""
+
 try:
     import socket
 except:
@@ -338,6 +340,7 @@ def start_thread():
 
 
 def start(ctx, port=8080, website=None):
+    """Runs the start action and returns its result."""
     if socket is None:
         ctx.log("Socket support unavailable", "ERROR")
         return "offline"
@@ -406,12 +409,14 @@ def start(ctx, port=8080, website=None):
 
 
 def status(ctx):
+    """Runs the status action and returns its result."""
     if STATE["running"]:
         return "online"
     return "offline"
 
 
 def get(ctx, *positional, field=None):
+    """Runs the get action and returns its result."""
     if positional:
         field = positional[0]
 
@@ -430,6 +435,7 @@ def get(ctx, *positional, field=None):
 
 
 def stop(ctx):
+    """Runs the stop action and returns its result."""
     if not STATE["running"]:
         return "offline"
 

@@ -1,3 +1,5 @@
+"""FlanLang wifi module actions."""
+
 try:
     import network
 except:
@@ -68,6 +70,7 @@ def merge_network(results, item):
 
 
 def scan(ctx, duration=None, seconds=None):
+    """Runs the scan action and returns its result."""
     ctx.log("Scanning WiFi...")
 
     results = []
@@ -115,6 +118,7 @@ def scan(ctx, duration=None, seconds=None):
 
 # --- GET PROPERTY ---
 def get(ctx, *positional, network=None):
+    """Runs the get action and returns its result. Common fields include ssid, type, rssi, and bssid."""
     if not positional:
         ctx.log("Missing field", "ERROR")
         return None

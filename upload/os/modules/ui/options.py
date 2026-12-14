@@ -1,7 +1,10 @@
+"""FlanLang options module actions."""
+
 import modules.ui_core as ui_core
 
 
 def show(ctx, items=None, field=None, selected=0, marker="*"):
+    """Runs the show action and returns its result."""
     return ui_core.options(
         ctx,
         items=items,
@@ -13,18 +16,22 @@ def show(ctx, items=None, field=None, selected=0, marker="*"):
 
 
 def move(ctx, direction=None):
+    """Runs the move action and returns its result."""
     return ui_core.options_move(ctx, direction)
 
 
 def current(ctx):
+    """Runs the current action and returns its result."""
     return ui_core.options_current(ctx)
 
 
 def index(ctx):
+    """Runs the index action and returns its result."""
     return ui_core.options_index(ctx)
 
 
 def interact(ctx, items=None, field=None, selected=None, marker=None, run=False):
+    """Runs the interact action and returns its result."""
     result = ui_core.options(
         ctx,
         items=items,

@@ -1,3 +1,5 @@
+"""FlanLang fetch module actions."""
+
 try:
     import usocket as socket_lib
 except:
@@ -212,6 +214,7 @@ def _get_local_ip():
 
 
 def listen(ctx, *positional, port=None, path=None, field=None):
+    """Runs the listen action and returns its result."""
     mode = None
     if positional:
         mode = str(positional[0]).lower()
@@ -305,31 +308,37 @@ def listen(ctx, *positional, port=None, path=None, field=None):
 
 
 def get(ctx, *positional, url=None, max_bytes=None, timeout=None, path=None):
+    """Runs the get action and returns its result."""
     helper = _load_http_helper()
     return helper.get(ctx, *positional, url=url, max_bytes=max_bytes, timeout=timeout, path=path)
 
 
 def post(ctx, *positional, url=None, value=None, max_bytes=None, timeout=None, path=None):
+    """Runs the post action and returns its result."""
     helper = _load_http_helper()
     return helper.post(ctx, *positional, url=url, value=value, max_bytes=max_bytes, timeout=timeout, path=path)
 
 
 def response(ctx, *positional, field=None):
+    """Runs the response action and returns its result."""
     helper = _load_http_helper()
     return helper.response(ctx, *positional, field=field)
 
 
 def status(ctx, *positional, type=None):
+    """Runs the status action and returns its result."""
     helper = _load_http_helper()
     return helper.status(ctx, *positional, type=type)
 
 
 def headers(ctx):
+    """Runs the headers action and returns its result."""
     helper = _load_http_helper()
     return helper.headers(ctx)
 
 
 def header(ctx, *positional, name=None):
+    """Runs the header action and returns its result."""
     helper = _load_http_helper()
     return helper.header(ctx, *positional, name=name)
 

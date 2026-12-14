@@ -1,3 +1,5 @@
+"""FlanLang comm_bluetooth module actions."""
+
 try:
     import bluetooth as bluetooth_lib
 except:
@@ -128,6 +130,7 @@ def merge_device(results, device):
 
 
 def scan(ctx, duration=None, seconds=None):
+    """Runs the scan action and returns its result."""
     ctx.log("Scanning Bluetooth...")
 
     ble = get_ble(ctx)
@@ -180,6 +183,7 @@ def scan(ctx, duration=None, seconds=None):
 
 
 def get(ctx, *positional, device=None):
+    """Runs the get action and returns its result. Common fields include name, addr, addr_type, type, rssi, and adv_type; `vendor` resolves the address vendor."""
     if not positional:
         ctx.log("Missing field", "ERROR")
         return None

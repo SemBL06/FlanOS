@@ -1,4 +1,7 @@
+"""FlanLang rfid module actions."""
+
 def contact(ctx):
+    """Runs the contact action and returns its result."""
     ctx.log("RFID contact detected")
     ctx.executor.trigger_event("RFID", "contact")
 

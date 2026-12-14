@@ -1,3 +1,5 @@
+"""FlanLang data module actions."""
+
 from core.storage.config import ensure_main_config, get_config_path, save_main_config
 from core.storage.yaml import load_yaml, save_yaml
 from core.utils.paths import get_path_value, set_path_value
@@ -65,6 +67,7 @@ def require_path(ctx, path):
 
 
 def data_get(ctx, *positional, file=None, path=None):
+    """Runs the get action and returns its result."""
     file, path = normalize_path_arg(positional, path=path, file=file)
     if not require_path(ctx, path):
         return None
@@ -74,6 +77,7 @@ def data_get(ctx, *positional, file=None, path=None):
 
 
 def data_save(ctx, *positional, file=None, path=None, value=None):
+    """Runs the save action and returns its result."""
     file, path = normalize_path_arg(positional, path=path, file=file)
     if value is None and len(positional) > 2:
         value = positional[2]
@@ -89,6 +93,7 @@ def data_save(ctx, *positional, file=None, path=None, value=None):
 
 
 def data_append(ctx, *positional, file=None, path=None, value=None):
+    """Runs the append action and returns its result."""
     file, path = normalize_path_arg(positional, path=path, file=file)
     if value is None and len(positional) > 2:
         value = positional[2]

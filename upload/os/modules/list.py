@@ -1,3 +1,5 @@
+"""FlanLang list module actions."""
+
 from core.utils.args import pick_arg
 
 
@@ -29,6 +31,7 @@ def resolve_items(ctx, positional, items=None, allow_empty=False):
 
 
 def add(ctx, *positional, items=None, value=None):
+    """Runs the add action and returns its result."""
     if value is None:
         if len(positional) > 1:
             value = positional[1]
@@ -45,6 +48,7 @@ def add(ctx, *positional, items=None, value=None):
 
 
 def remove(ctx, *positional, items=None, value=None):
+    """Runs the remove action and returns its result."""
     if value is None and len(positional) > 1:
         value = positional[1]
 
@@ -69,6 +73,7 @@ def remove(ctx, *positional, items=None, value=None):
 
 
 def contains(ctx, *positional, items=None, value=None):
+    """Runs the contains action and returns its result."""
     if value is None and len(positional) > 1:
         value = positional[1]
 
@@ -81,6 +86,7 @@ def contains(ctx, *positional, items=None, value=None):
 
 
 def get(ctx, *positional, items=None, index=None):
+    """Runs the get action and returns its result."""
     if index is None and len(positional) > 1:
         index = positional[1]
 
@@ -102,6 +108,7 @@ def get(ctx, *positional, items=None, index=None):
 
 
 def length(ctx, *positional, items=None):
+    """Runs the length action and returns its result."""
     current = resolve_items(ctx, positional, items=items)
     if current is None:
         ctx.log("List length expects a list", "ERROR")

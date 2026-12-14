@@ -1,3 +1,5 @@
+"""FlanLang output module actions."""
+
 from core.storage.config import ensure_main_config
 
 
@@ -25,6 +27,7 @@ def get_device_config(ctx, kind, name):
 
 
 def set_value(ctx, *positional, name=None, **kwargs):
+    """Runs the set action and returns its result."""
     if name is None and positional:
         name = positional[0]
 
@@ -56,6 +59,7 @@ def set_value(ctx, *positional, name=None, **kwargs):
 
 
 def get_value(ctx, *positional, name=None, **kwargs):
+    """Runs the get action and returns its result."""
     if name is None and positional:
         name = positional[0]
 

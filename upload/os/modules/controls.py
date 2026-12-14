@@ -1,3 +1,5 @@
+"""FlanLang controls module actions."""
+
 from core.utils.args import pick_arg
 
 
@@ -49,34 +51,42 @@ def call(ctx, operation, *args):
 
 
 def clicked(ctx):
+    """Runs the clicked action and returns its result."""
     return call(ctx, "clicked")
 
 
 def pressed(ctx, *positional, state=None):
+    """Runs the pressed action and returns its result."""
     return call(ctx, "pressed", pick_arg(positional, 0, state))
 
 
 def released(ctx, *positional, state=None):
+    """Runs the released action and returns its result."""
     return call(ctx, "released", pick_arg(positional, 0, state))
 
 
 def value(ctx, *positional, name=None):
+    """Runs the value action and returns its result."""
     return call(ctx, "value", pick_arg(positional, 0, name))
 
 
 def axis(ctx, *positional, name=None):
+    """Runs the axis action and returns its result."""
     return call(ctx, "axis", pick_arg(positional, 0, name))
 
 
 def available(ctx):
+    """Runs the available action and returns its result."""
     return call(ctx, "available")
 
 
 def debug(ctx):
+    """Runs the debug action and returns its result."""
     return call(ctx, "debug")
 
 
 def reset(ctx):
+    """Runs the reset action and returns its result."""
     return call(ctx, "reset")
 
 

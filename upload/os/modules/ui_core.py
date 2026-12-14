@@ -1,3 +1,5 @@
+"""FlanLang ui module actions."""
+
 import builtins
 from modules.display import get_display_size
 
@@ -194,16 +196,19 @@ def options_move(ctx, direction=None):
 
 
 def options_current(ctx):
+    """Runs the current action and returns its result."""
     state = get_cursor_state(ctx)
     return state.get("item")
 
 
 def options_index(ctx):
+    """Runs the index action and returns its result."""
     state = get_cursor_state(ctx)
     return state.get("index", 0)
 
 
 def last_action(ctx):
+    """Runs the action action and returns its result."""
     action = ctx.vars.get("_menu_last_action", "")
     if isinstance(action, str):
         return action
@@ -211,6 +216,7 @@ def last_action(ctx):
 
 
 def options(ctx, *positional, list=None, items=None, field=None, selected=None, marker="*", handle_input=True, right_action="back", right=None):
+    """Runs the options action and returns its result."""
     ctx.vars["_menu_last_action"] = ""
     if right is not None:
         right_action = right
@@ -302,6 +308,7 @@ def format_description_lines(value, width):
 
 
 def description(ctx, *positional, value=None, text=None, title=None, handle_input=True):
+    """Runs the description action and returns its result."""
     ctx.vars["_menu_last_action"] = ""
 
     if value is None:
