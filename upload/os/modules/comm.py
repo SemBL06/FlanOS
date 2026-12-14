@@ -9,6 +9,19 @@ def get_capability_provider(ctx, kind, name):
 
     return bucket.get(name)
 
+
+def load_capability_provider(ctx, kind, name):
+    executor = getattr(ctx, "executor", None)
+    if executor is None or not hasattr(executor, "ensure_module_loaded"):
+        return None
+
+    try:
+        executor.ensure_module_loaded(name)
+    except:
+        return None
+
+    return get_capability_provider(ctx, kind, name)
+
 def scan(ctx, *positional, provider=None, type=None, **kwargs):
     if provider is None:
         provider = type
@@ -17,6 +30,8 @@ def scan(ctx, *positional, provider=None, type=None, **kwargs):
 
     provider = str(provider or "").lower()
     ref = get_capability_provider(ctx, "comm", provider)
+    if not isinstance(ref, dict):
+        ref = load_capability_provider(ctx, "comm", provider)
     if not isinstance(ref, dict):
         ctx.log("Unknown comm provider %s" % provider, "ERROR")
         return []
@@ -37,6 +52,8 @@ def get(ctx, *positional, provider=None, value=None, **kwargs):
 
     provider = str(provider or "").lower()
     ref = get_capability_provider(ctx, "comm", provider)
+    if not isinstance(ref, dict):
+        ref = load_capability_provider(ctx, "comm", provider)
     if not isinstance(ref, dict):
         ctx.log("Unknown comm provider %s" % provider, "ERROR")
         return None

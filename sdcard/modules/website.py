@@ -360,7 +360,9 @@ def start(ctx, port=8080, website=None):
     except:
         port = 8080
 
-    ensure_wifi(ctx, label="website")
+    if not ensure_wifi(ctx, label="website"):
+        ctx.log("Website not started: WiFi is unavailable or not connected", "ERROR")
+        return "offline"
 
     try:
         sock = socket.socket()
