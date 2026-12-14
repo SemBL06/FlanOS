@@ -17,7 +17,7 @@ The documentation website is generated with [Flast](https://github.com/SemBL06/F
 
 ## Working on
 
-- Streamlining module language
+- Streamlining module language (if statements need (), while not. Lists are stupidily implemented. UI component is a headache)
 - Adding Github Actions to satisfy my laziness
 
 ## License
